@@ -51,7 +51,11 @@
     if (top + ph > window.innerHeight - 8) top = Math.max(8, r.top - 6 - ph); // flip up
     panel.style.top = top + 'px';
     panel.style.left = left + 'px';
-    layer._close = closePop;
+    layer._close = function (e) {
+      var target = e && e.target;
+      if (e && e.type === 'scroll' && target && target.nodeType === 1 && panel.contains(target)) return;
+      closePop();
+    };
     layer._out = function (e) { if (!panel.contains(e.target) && !anchor.contains(e.target)) closePop(); };
     setTimeout(function () { document.addEventListener('mousedown', layer._out, true); }, 0);
     window.addEventListener('resize', layer._close, true);
@@ -101,17 +105,33 @@
 
     btn.onclick = function () {
       if (openLayer && openLayer._owner === btn) { closePop(); return; }
+      var searchable = sel.hasAttribute('data-ui-search');
       var panel = document.createElement('div');
-      panel.className = 'ui-select-pop';
-      if (sel.hasAttribute('data-ui-match-width')) {
+      panel.className = 'ui-select-pop' + (searchable ? ' is-searchable' : '');
+      if (sel.hasAttribute('data-ui-match-width') || sel.hasAttribute('data-ui-hug')) {
         panel.style.boxSizing = 'border-box';
-        panel.style.width = btn.offsetWidth + 'px';
-        panel.style.minWidth = '0';
+        panel.style.width = sel.hasAttribute('data-ui-hug') ? 'max-content' : (btn.offsetWidth + 'px');
+        panel.style.minWidth = sel.hasAttribute('data-ui-hug') ? (btn.offsetWidth + 'px') : '0';
       } else panel.style.minWidth = Math.max(btn.offsetWidth, 160) + 'px';
+      var list = document.createElement('div');
+      list.className = 'ui-select-opts';
+      var empty = document.createElement('div');
+      empty.className = 'ui-select-empty';
+      empty.textContent = 'No partners match.';
+      empty.hidden = true;
       Array.prototype.forEach.call(sel.options, function (o, i) {
         var opt = document.createElement('div');
         opt.className = 'opt' + (i === sel.selectedIndex ? ' sel' : '');
-        opt.textContent = o.textContent;
+        var email = o.getAttribute('data-email') || '';
+        if (email) {
+          var name = document.createElement('span');
+          name.textContent = o.getAttribute('data-name') || o.textContent;
+          var mail = document.createElement('span');
+          mail.className = 'opt-mail';
+          mail.textContent = email;
+          opt.appendChild(name);
+          opt.appendChild(mail);
+        } else opt.textContent = o.textContent;
         opt.onclick = function () {
           if (sel.selectedIndex !== i) {
             sel.selectedIndex = i;
@@ -120,10 +140,36 @@
           sync();
           closePop();
         };
-        panel.appendChild(opt);
+        list.appendChild(opt);
       });
+      if (searchable) {
+        var search = document.createElement('div');
+        search.className = 'ui-select-search';
+        search.innerHTML = '<input type="text" placeholder="Search" autocomplete="off">';
+        var input = search.querySelector('input');
+        input.onmousedown = function (event) { event.stopPropagation(); };
+        input.oninput = function () {
+          var q = input.value.trim().toLowerCase();
+          var shown = 0;
+          Array.prototype.forEach.call(list.children, function (opt) {
+            var text = (opt.textContent || '').toLowerCase();
+            var hit = !q || text.indexOf(q) >= 0;
+            opt.hidden = !hit;
+            if (hit) shown += 1;
+          });
+          empty.hidden = shown > 0;
+        };
+        panel.appendChild(search);
+      }
+      panel.appendChild(list);
+      if (searchable) panel.appendChild(empty);
+      if (window.I18N && window.I18N.apply) window.I18N.apply(panel);
       var l = openPop(btn, panel);
       l._owner = btn;
+      if (searchable) {
+        var field = panel.querySelector('.ui-select-search input');
+        if (field) setTimeout(function () { field.focus(); }, 0);
+      }
     };
     // keep label fresh if some code sets value programmatically
     sel.addEventListener('change', sync);

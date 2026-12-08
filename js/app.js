@@ -36,14 +36,31 @@
     lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
     out: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/>',
     history: '<path d="M3 12a9 9 0 1 0 9-9 9 9 0 0 0-6.36 2.64L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>',
+    refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+    speed: '<path d="M3 12h4l2.2-5.5L13 17l2.2-5H21"/>',
     check: '<path d="M20 6 9 17l-5-5"/>',
     copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+    billing: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
   };
 
   // ---------- nav ----------
   var NAV = [
     { label: '', items: [
       { id: 'stores', label: 'Stores', icon: P.stores },
+      { id: 'templates', label: '模板管理', icon: P.file, children: [
+        {id:'tpl-defaults',label:'页面管理',href:'#/templates/defaults'},
+        {id:'tpl-release',label:'发布管理',href:'#/templates/release'}
+      ] },
+      { id: 'billing', label: 'BestCheckout billing', icon: P.billing, children: [
+        { id: 'billing-prices', label: 'Price books', href: '#/billing/prices' },
+        { id: 'billing-invoices', label: 'Invoices', href: '#/billing/invoices' },
+        { id: 'billing-revenue', label: 'Revenue', href: '#/billing/revenue' },
+        { id: 'billing-partners', label: 'Partners', href: '#/billing/partners' },
+        { id: 'billing-payouts', label: 'Payouts', href: '#/billing/payouts' }
+      ] },
+      { id: 'speed', label: 'Page speed', icon: P.speed, children: [
+        { id: 'speed-urls', label: 'URL analysis', href: '#/speed/urls' }
+      ] },
       { id: 'content', label: 'Help Center', icon: P.file },
       { id: 'category', label: 'Category', icon: P.category },
       { id: 'attribution', label: 'Attribution', icon: P.attribution },
@@ -479,7 +496,7 @@
         '<div class="account-status-filter" id="accountStatusFilter"><button class="filter-select account-status-trigger" type="button" id="accountStatusButton"><span id="accountStatusLabel">Status</span>' + ico(P.down, 14) + '</button><div class="account-status-popover" id="accountStatusPopover"><label><input type="checkbox" value="granted">Access granted</label><label><input type="checkbox" value="no_access">No access</label></div></div></div>' +
       '<div class="pc-filter-tags" id="accountTags"></div>' +
       '<div class="account-table-wrap"><table class="tbl">' +
-        '<thead><tr><th style="width:24%">Account</th><th style="width:46%">Store</th><th>Status</th></tr></thead>' +
+        '<thead><tr><th style="width:28%">Account</th><th style="width:148px">Type</th><th>Store</th><th class="account-status-col">Status</th></tr></thead>' +
         '<tbody id="accountRows"></tbody></table></div><div class="account-table-foot"><span id="accountTotal"></span><div class="account-pagination" id="accountPagination"></div></div></div></div>';
     var statusCode = { 'Access granted': 'granted', 'No access': 'no_access' };
     var statusLabel = { granted: 'Access granted', no_access: 'No access' };
@@ -546,10 +563,10 @@
       var visible = matched.slice(start, start + accountQuery.limit);
       var rows = visible.map(function (a) {
         var pill = a.status === 'Access granted' ? 'pill-green' : 'pill-gray';
-        return '<tr><td>' + esc(a.account) + '</td><td class="muted">' + esc(a.storeText) + '</td>' +
+        return '<tr><td>' + esc(a.account) + '</td><td>' + esc(a.type) + '</td><td class="muted">' + esc(a.storeText) + '</td>' +
           '<td><span class="pill ' + pill + '"><span class="dot"></span>' + esc(a.status) + '</span></td></tr>';
       }).join('');
-      root.querySelector('#accountRows').innerHTML = rows || '<tr><td colspan="3" class="muted">No matching accounts</td></tr>';
+      root.querySelector('#accountRows').innerHTML = rows || '<tr><td colspan="4" class="muted">No matching accounts</td></tr>';
       var tags = [];
       if (accountQuery.keyword) tags.push('<span class="pc-filter-tag"><span>' + esc(searchField === 'store' ? 'Store' : 'Account') + '</span>: <span>' + esc(accountQuery.keyword) + '</span><button type="button" data-clear-account="keyword" aria-label="Clear">' + ico(P.close, 13) + '</button></span>');
       if (states.length) tags.push('<span class="pc-filter-tag"><span>Status</span>: ' + states.map(function (value) { return '<span>' + esc(statusLabel[value]) + '</span>'; }).join(', ') + '<button type="button" data-clear-account="status" aria-label="Clear">' + ico(P.close, 13) + '</button></span>');
@@ -802,11 +819,35 @@
 
   // ---------- sidebar + header chrome (mirrors store admin shell.js) ----------
   var navEl;
+  function onSpeedUrls() {
+    var parts = parseHash().parts;
+    return parts[0] === 'speed' && (parts[1] === 'urls' || parts[2] === 'urls');
+  }
+  function billingSubActive(childId) {
+    var parts = parseHash().parts;
+    if (parts[0] !== 'billing') return false;
+    var section = parts[1] || '';
+    if (section !== 'prices' && section !== 'invoices' && section !== 'revenue' && section !== 'partners' && section !== 'payouts') return false;
+    return childId === 'billing-' + section;
+  }
   function renderSidebar(active) {
     navEl.innerHTML = NAV.map(function (group) {
       var groupLabel = group.label ? '<div class="nav-group-label">' + group.label + '</div>' : '';
       var ariaLabel = group.label ? ' aria-label="' + esc(group.label) + '"' : '';
       return '<section class="nav-section"' + ariaLabel + '>' + groupLabel + group.items.map(function (n) {
+        if (n.children && n.children.length) {
+          var open = n.id === active;
+          var subs = n.children.map(function (child) {
+            var subActive = (child.id === 'speed-urls' && onSpeedUrls()) || billingSubActive(child.id);
+            if(open && n.id==='templates'){
+              var p=parseHash().parts, tab=p[1];
+              var tplTab=['logs','records','publish','release'].includes(tab)?'release':tab==='defaults'||(['edit','history'].includes(tab)&&String(p[2]).startsWith('page-'))?'defaults':'library';
+              subActive=child.id==='tpl-'+tplTab;
+            }
+            return '<a class="nav-sub' + (subActive ? ' active' : '') + '" href="' + child.href + '">' + child.label + '</a>';
+          }).join('');
+          return '<div class="nav-group"><a class="nav-item' + (open ? ' active' : '') + '" href="#/' + n.id + '">' + navico(n.icon) + '<span>' + n.label + '</span></a><div class="nav-subs' + (open ? '' : ' collapsed') + '">' + subs + '</div></div>';
+        }
         return '<a class="nav-item' + (n.id === active ? ' active' : '') + '" href="#/' + n.id + '">' + navico(n.icon) + '<span>' + n.label + '</span></a>';
       }).join('') + '</section>';
     }).join('');
@@ -836,10 +877,20 @@
     return { parts: path.split('/').filter(Boolean), query: query };
   }
   function isInstallEmailPreview() {
-    return parseHash().parts[0] === 'install-email-preview';
+    var part = parseHash().parts[0];
+    return part === 'install-email-preview' || part === 'billing-email-preview';
   }
 
+  var currentHash = '';
+  var previousHash = '';
+  function rememberHash() {
+    var next = location.hash || '';
+    if (!next || next === currentHash) return;
+    previousHash = currentHash;
+    currentHash = next;
+  }
   function dispatch() {
+    rememberHash();
     var parsed = parseHash();
     var parts = parsed.parts;
     var id = parts[0] || 'action-center';
@@ -848,7 +899,9 @@
       document.body.classList.add('is-email-preview');
       var app = document.getElementById('app');
       app.className = '';
-      if (window.SAAS_OPS && typeof window.SAAS_OPS.installEmailPreview === 'function') {
+      if (parts[0] === 'billing-email-preview' && window.SAAS_BILLING && typeof window.SAAS_BILLING.emailPreview === 'function') {
+        window.SAAS_BILLING.emailPreview(app, parsed.query);
+      } else if (window.SAAS_OPS && typeof window.SAAS_OPS.installEmailPreview === 'function') {
         window.SAAS_OPS.installEmailPreview(app, parsed.query);
       }
       return;
@@ -865,7 +918,8 @@
     var route = window.SAAS_PAGE_MANIFEST && window.SAAS_PAGE_MANIFEST.find(id);
     if (!route || typeof route.render !== 'function') { location.replace('#/action-center'); return; }
     route.render(root, parts);
-    root.scrollTop = 0;
+    var scroller = document.getElementById('view');
+    if (scroller) scroller.scrollTop = 0;
   }
 
   function build() {
@@ -922,6 +976,9 @@
     account: viewAccount,
     menu: viewMenu,
     category: viewCategory
+  };
+  window.SAAS_NAV = {
+    previous: function () { return previousHash; }
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build);

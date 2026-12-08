@@ -10,7 +10,7 @@
   --ctl: #d7dbe7;
   --ok: #008051; --ok-bg: #e0f2ec; --ok-border: #cce6dd;
   --warn: #ffc453; --err: #D33612;
-  --sidebar-w: 200px;
+  --sidebar-w: 206px;
   --header-h: 60px;
   --radius: 8px;
   --float-shadow: 0 6px 16px 0 rgb(0 0 0 / 8%), 0 3px 6px -4px rgb(0 0 0 / 12%), 0 9px 28px 8px rgb(0 0 0 / 5%);
@@ -40,7 +40,8 @@ body { font-size: 14px; line-height: 1.5; color: var(--ink); }
 .nav-ico { width: 18px; height: 18px; flex: 0 0 18px; color: var(--ink-muted); }
 .nav-badge { margin-left: auto; font-size: 12px; color: var(--ink-muted); }
 .nav-item.active .nav-badge { color: var(--brand); }
-.nav-sub { display: flex; align-items: center; gap: 10px; padding: 7px 10px 7px 38px; border-radius: var(--radius); color: var(--ink-body); font-size: 13.5px; cursor: pointer; }
+.nav-subs { display: flex; flex-direction: column; gap: 2px; padding: 4px 0 8px; }
+.nav-sub { display: flex; align-items: center; gap: 10px; padding: 7px 10px 7px 38px; border-radius: var(--radius); color: var(--ink-body); font-size: 13.5px; cursor: pointer; text-decoration: none; }
 .nav-sub:hover { background: var(--panel); }
 .nav-sub.active { background: #e6f0ff; color: var(--brand); font-weight: 600; }
 .nav-caret { margin-left: auto; transition: transform .15s; color: var(--ink-muted); }
@@ -447,6 +448,14 @@ select::-ms-expand { display: none; }
 .ui-select-pop .opt { padding: 7px 10px; border-radius: 6px; font-size: 13px; color: var(--ink-body); cursor: pointer; white-space: nowrap; }
 .ui-select-pop .opt:hover { background: var(--panel); color: var(--ink); }
 .ui-select-pop .opt.sel { background: #ebf0ff; color: #356dff; font-weight: 600; }
+.ui-select-pop.is-searchable { display: flex; flex-direction: column; max-height: 320px; overflow: hidden; padding: 0; }
+.ui-select-search { flex: none; padding: 8px; border-bottom: 1px solid var(--hair); }
+.ui-select-search input { width: 100%; height: 32px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--ctl); border-radius: var(--radius); font: inherit; font-size: 13px; color: var(--ink); background: #fff; }
+.ui-select-search input:focus { outline: 0; border-color: var(--brand); }
+.ui-select-opts { overflow: auto; padding: 6px; }
+.ui-select-pop .opt-mail { margin-left: 8px; color: var(--ink-muted); font-weight: 400; }
+.ui-select-pop .opt.sel .opt-mail { color: #6f93f0; }
+.ui-select-empty { padding: 10px; color: var(--ink-muted); font-size: 13px; }
 
 .ui-range { display: flex; align-items: center; cursor: pointer; user-select: none; box-sizing: border-box; }
 .ui-range:hover { border-color: var(--brand); }

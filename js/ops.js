@@ -87,8 +87,9 @@
   function linkCell(title, meta, href) {
     return '<a class="ops-row-link" href="' + esc(href) + '"><strong>' + esc(title) + '</strong>' + (meta ? '<span>' + esc(meta) + '</span>' : '') + '</a>';
   }
-  function page(title, sub, actions, body, crumb, backTo) {
-    var pageClass = title === 'Help Center' ? ' ops-page-help-center' : (title === 'Stores' ? ' ops-page-stores' : (backTo === '#/stores' ? ' ops-page-store-detail' : ''));
+  function page(title, sub, actions, body, crumb, backTo, kind) {
+    var listLayout = title === 'Stores' || title === 'BestCheckout billing' || title === 'Price books' || title === 'Invoices' || title === 'Revenue' || title === 'Partners' || title === 'Payouts';
+    var pageClass = title === 'Help Center' ? ' ops-page-help-center' : (listLayout ? ' ops-page-stores' : (kind === 'store-detail' ? ' ops-page-store-detail' : ''));
     var titleBlock = '<div class="ops-page-title-block"><h1 class="ops-title page-title">' + esc(title) + '</h1>' +
       (sub ? '<div class="ops-sub">' + esc(sub) + '</div>' : '') + '</div>';
     var titleRow = backTo
@@ -143,7 +144,7 @@
   function confirmDialog(title, copy, primary, onConfirm, tone) {
     if (!pc().modal) return;
     var cls = tone === 'danger' ? ' btn-danger' : ' btn-primary';
-    pc().modal('<div class="modal-head">' + esc(title) + '</div><div class="modal-body"><p class="pcx-modal-copy">' + copy + '</p></div><div class="modal-foot"><button class="btn btn-default" data-mx>Cancel</button><button class="btn' + cls + '" id="opsConfirm">' + esc(primary) + '</button></div>', function (layer) {
+    pc().modal('<div class="modal-head">' + esc(title) + '</div><div class="modal-body"><div class="pcx-modal-copy">' + copy + '</div></div><div class="modal-foot"><button class="btn btn-default" data-mx>Cancel</button><button class="btn' + cls + '" id="opsConfirm">' + esc(primary) + '</button></div>', function (layer) {
       layer.querySelector('#opsConfirm').onclick = function () { onConfirm(); layer.remove(); };
     });
   }
@@ -266,7 +267,7 @@
     var active = stores.filter(function (x) { return x.lifecycle === 'Active'; }).length;
     var liveHosts = hosts.filter(function (x) { return x.status === 'Live'; }).length;
     var published = articles.filter(function (x) { return x.status === 'Published'; }).length;
-    var queue = attention.slice(0, 5).map(function (item) {
+    var queue = attention.slice(0, 4).map(function (item) {
       var level = String(item.severity || '').toLowerCase();
       return '<button class="ops-attention-item" data-task="' + esc(item.id) + '"><i class="ops-severity ' + esc(level) + '"></i><div class="ops-attention-copy"><strong>' + esc(item.title) + '</strong><span>' + esc(item.store) + ' · ' + esc(item.detail) + '</span></div>' + status(item.state) + '</button>';
     }).join('');
@@ -277,7 +278,7 @@
       ['Help Center', published + ' published articles · 1 in review', 'Healthy']
     ].map(function (row) { return '<div class="ops-health-row"><div><strong>' + row[0] + '</strong><span>' + row[1] + '</span></div>' + status(row[2]) + '</div>'; }).join('');
     var recent = (C.audit || []).slice(0, 4).map(function (item) {
-      return '<div class="ops-timeline-row"><div><strong>' + esc(item.action) + '</strong><span>' + esc(item.scope) + ' · ' + esc(item.actor) + '</span></div><span class="ops-meta">' + esc(item.at) + '</span></div>';
+      return '<div class="ops-timeline-row"><div><strong>' + esc(item.action) + '</strong><span><span>' + esc(item.scope) + '</span> · ' + esc(item.actor) + '</span></div><span class="ops-meta">' + esc(item.at) + '</span></div>';
     }).join('');
     var body = '<div class="ops-kpi-grid">' +
       kpi('Active stores', active, 'Across BestShopio and BestCheckout', '') +
@@ -287,7 +288,7 @@
       '<div class="ops-layout"><div class="ops-stack"><section class="ops-panel"><div class="ops-panel-head"><div><div class="ops-panel-title">Items requiring attention</div><div class="ops-panel-sub">Prioritized operational work across stores and platform services.</div></div><a class="ops-link" href="#/stores">View stores</a></div><div class="ops-attention">' + queue + '</div></section>' +
       '<section class="ops-panel"><div class="ops-panel-head"><div><div class="ops-panel-title">Recent changes</div><div class="ops-panel-sub">Recorded platform actions and releases.</div></div><a class="ops-link" href="#/governance">Release management</a></div><div class="ops-panel-body">' + recent + '</div></section></div>' +
       '<aside class="ops-stack"><section class="ops-panel"><div class="ops-panel-head"><div><div class="ops-panel-title">Platform health</div><div class="ops-panel-sub">A concise service view; use each module for diagnosis.</div></div></div><div class="ops-panel-body">' + health + '</div></section>' +
-      '<section class="ops-panel"><div class="ops-panel-head"><div><div class="ops-panel-title">Quick access</div></div></div><div class="ops-panel-body"><div class="ops-action-list"><a class="btn btn-default" href="#/content">Manage Help Center</a><a class="btn btn-default" href="#/bestcheckout">BestCheckout operations</a><a class="btn btn-default" href="#/domains">Review domains</a></div></div></section></aside></div>';
+      '<section class="ops-panel"><div class="ops-panel-head"><div><div class="ops-panel-title">Quick access</div></div></div><div class="ops-panel-body"><div class="ops-action-list"><a class="btn btn-default" href="#/speed">Review page speed</a><a class="btn btn-default" href="#/content">Manage Help Center</a><a class="btn btn-default" href="#/bestcheckout">BestCheckout operations</a><a class="btn btn-default" href="#/domains">Review domains</a></div></div></section></aside></div>';
     render(root, page('Operations overview', 'Run the shared platform safely: stores, merchant organizations, content, domains, service connections and governed releases.', '<a class="btn btn-primary" href="#/stores">Manage stores</a>', body));
     root.querySelectorAll('[data-task]').forEach(function (button) { button.onclick = function () { route('#/tasks/' + button.getAttribute('data-task')); }; });
   }
@@ -332,6 +333,16 @@
   function storeInstall(item) {
     if (item.type !== 'bestcheckout' && !installCode(item)) return '';
     return installLabel(installCode(item) || 'preparing');
+  }
+  function storeColumnCode(item) {
+    if (item.type !== 'bestcheckout' && !installCode(item)) return '';
+    var code = installCode(item) || 'preparing';
+    if (code === 'reauth' || code === 'failed') return 'disabled';
+    return code;
+  }
+  function storeColumnLabel(item) {
+    if (storeColumnCode(item) === 'disabled') return 'Disabled';
+    return storeInstall(item);
   }
   function storeSetup(item) {
     var connected = item.type !== 'bestcheckout' || isShopifyConnected(item);
@@ -931,8 +942,13 @@
     if (!list.length) return listEmpty('No stores match these filters.');
     return list.map(function (item) {
       var setup = storeSetup(item);
-      return '<tr data-store="' + esc(item.id) + '"><td>' + storeNameCell(item) + '</td><td class="hide-md">' + esc(item.product) + '</td><td>' + status(storeStatusLabel(item.lifecycle)) + '</td><td class="hide-sm">' + statusOrDash(storeInstall(item)) + '</td><td class="hide-xs">' + storeSetupTags(setup) + '</td><td><a class="ops-act" href="#/stores/' + esc(item.id) + '" title="View" aria-label="View">' + icon('eye', 16) + '</a></td></tr>';
+      return '<tr data-store="' + esc(item.id) + '"><td>' + storeNameCell(item) + '</td><td class="hide-md">' + esc(item.product) + '</td><td>' + status(storeStatusLabel(item.lifecycle)) + '</td><td class="hide-sm">' + statusOrDash(storeColumnLabel(item)) + '</td><td class="hide-xs">' + storeSetupTags(setup) + '</td><td><a class="ops-act" href="#/stores/' + esc(item.id) + '" title="View" aria-label="View">' + icon('eye', 16) + '</a></td></tr>';
     }).join('');
+  }
+  function storeReturnHref() {
+    var prev = window.SAAS_NAV && window.SAAS_NAV.previous ? window.SAAS_NAV.previous() : '';
+    if (!prev || prev === location.hash) return '#/stores';
+    return prev;
   }
   function storeDetail(root, id) {
     var record = findStore(id);
@@ -945,11 +961,11 @@
     var email = storeEmail(record);
     var setupFacts =
       '<div><span>Email</span><strong>' + (email ? '<span class="i18n-skip">' + esc(email) + '</span>' : '<span>—</span>') + '</strong></div>' +
-      '<div><span>Connected domain</span><strong>' + (connectedDomains.length ? storeOverviewHosts(connectedDomains, isBc ? null : record) : '<span>—</span>') + '</strong></div>' +
+      '<div><span>Connected domain</span><strong>' + (connectedDomains.length ? storeOverviewHosts(connectedDomains, record) : '<span>—</span>') + '</strong></div>' +
       '<div><span>Configured payment providers</span><strong>' + storePaymentText(payments.configured) + '</strong></div>' +
       '<div><span>Active payment providers</span><strong>' + storePaymentText(payments.active) + '</strong></div>' +
       (isBc ? credentialFacts(record, install) + installLinkFact(record, install) : '<div class="ops-created-fact"><span>Created at</span><strong>' + esc(record.createdAt || '—') + '</strong></div>');
-    var hero = '<section class="ops-panel ops-store-hero"><div class="ops-panel-head"><div><div class="ops-panel-title">Overview</div></div><div class="ops-store-hero-status">' + status(storeStatusLabel(record.lifecycle)) + (storeInstall(record) ? status(storeInstall(record)) : '') + storeSetupTags(storeSetup(record)) + '</div></div><div class="ops-store-hero-main"><div class="ops-store-hero-meta">' +
+    var hero = '<section class="ops-panel ops-store-hero"><div class="ops-panel-head"><div><div class="ops-panel-title">Overview</div></div><div class="ops-store-hero-status">' + status(storeStatusLabel(record.lifecycle)) + (storeColumnLabel(record) ? status(storeColumnLabel(record)) : '') + storeSetupTags(storeSetup(record)) + '</div></div><div class="ops-store-hero-main"><div class="ops-store-hero-meta">' +
       '<div><span>Store name</span><strong>' + esc(record.name) + '</strong></div>' +
       '<div><span>Store type</span><strong>' + esc(record.product) + '</strong></div>' +
       '<div><span>Shop ID</span><strong>' + esc(storeShopId(record) || '—') + '</strong></div>' +
@@ -1001,7 +1017,8 @@
     var timeline = onboardPanel(record, install);
     var extra = usagePanel + syncPanel;
     var body = '<div class="ops-store-detail">' + hero + timeline + kpis + (extra ? '<div class="ops-layout ops-layout-single"><div class="ops-stack">' + extra + '</div></div>' : '') + '</div>';
-    render(root, page(record.name, '', '', body, '', '#/stores'),
+    var billingAction = isBc ? '<a class="btn btn-default" href="#/billing/stores/' + esc(record.id) + '">Billing</a>' : '';
+    render(root, page(record.name, '', billingAction, body, '', storeReturnHref(), 'store-detail'),
       function (scope) {
         var installLinkBtn = scope.querySelector('[data-install-link]');
         if (installLinkBtn) {
@@ -1061,8 +1078,7 @@
       { value: 'preparing', label: 'Preparing install link' },
       { value: 'ready', label: 'Ready to install' },
       { value: 'expired', label: 'Install link expired' },
-      { value: 'failed', label: 'Install failed' },
-      { value: 'reauth', label: 'Reauthorization needed' },
+      { value: 'disabled', label: 'Disabled' },
       { value: 'connected', label: 'Connected' }
     ];
     var setupOptions = [
@@ -1078,7 +1094,7 @@
       multiCheckHtml('storeLifecycle', 'All store statuses', statusOptions) +
       multiCheckHtml('storeInstall', 'All install statuses', installOptions) +
       multiCheckHtml('storeSetup', 'All setup statuses', setupOptions) +
-      '<div class="ops-filter-tags" id="storeFilterTags"></div></div><div class="ops-table-wrap"><table class="ops-table ops-table-stores"><thead><tr><th>Store</th><th class="hide-md">Store type</th><th>Store status</th><th class="hide-sm">Install</th><th class="hide-xs">Setup</th><th>Action</th></tr></thead><tbody id="storeRows"></tbody></table></div>' +
+      '<div class="ops-filter-tags" id="storeFilterTags"></div></div><div class="ops-table-wrap"><table class="ops-table ops-table-stores"><thead><tr><th>Store</th><th class="hide-md">Store type</th><th>Store status</th><th class="hide-sm">Install status</th><th class="hide-xs">Setup</th><th>Action</th></tr></thead><tbody id="storeRows"></tbody></table></div>' +
       '<div class="ops-table-foot"><span class="ops-table-total" id="storeTotal">Total 0 records</span><div class="pg" id="storePagination"></div></div></div>';
     render(root, page('Stores', '', '', body), function (scope) {
       var pageNo = 1;
@@ -1106,7 +1122,7 @@
         if (query) tags.push(filterTag('keyword', fieldLabel, [query]));
         if (selectedTypes.length) tags.push(filterTag('type', 'Store type', selectedTypes.map(function (value) { return optionLabel(typeOptions, value); })));
         if (selectedStatuses.length) tags.push(filterTag('status', 'Store status', selectedStatuses.map(function (value) { return optionLabel(statusOptions, value); })));
-        if (selectedInstalls.length) tags.push(filterTag('install', 'Install', selectedInstalls.map(function (value) { return optionLabel(installOptions, value); })));
+        if (selectedInstalls.length) tags.push(filterTag('install', 'Install status', selectedInstalls.map(function (value) { return optionLabel(installOptions, value); })));
         if (selectedSetup.length) tags.push(filterTag('setup', 'Setup', selectedSetup.map(function (value) { return optionLabel(setupOptions, value); })));
         tagsEl.innerHTML = tags.join('');
         if (window.I18N && window.I18N.apply) window.I18N.apply(tagsEl);
@@ -1119,8 +1135,7 @@
       }
       function storeMatchesInstall(item) {
         if (!selectedInstalls.length) return true;
-        var code = storeInstall(item) ? installCode(item) || 'preparing' : '';
-        return selectedInstalls.indexOf(code) >= 0;
+        return selectedInstalls.indexOf(storeColumnCode(item)) >= 0;
       }
       function storeMatchesSetup(item) {
         if (!selectedSetup.length) return true;

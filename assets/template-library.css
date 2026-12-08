@@ -1,0 +1,45 @@
+.bcv-panel{padding:18px}.bcv-panel section{border-top:1px solid #dce0e6;padding:16px 0}.bcv-panel p{margin:7px 0}.bcv-panel .btn{margin:4px 6px 4px 0}
+.bct-main:has([data-add]) .ops-table :is(td,th){white-space:normal;overflow-wrap:anywhere}.bct-main:has([data-add]) td:last-child>*{margin:2px}
+.bctd .bctd-cell-text{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bct-industry summary{cursor:pointer;font-weight:600;padding:8px 0}
+.bct-industry [data-list]{display:grid;grid-template-columns:repeat(auto-fit,minmax(95px,1fr));gap:4px;margin:8px 0}
+.bct-main .bct-industry label{display:flex;align-items:center;gap:5px}
+.bct-main .bct-industry input[type=checkbox]{width:15px;height:15px;min-height:0}
+.bct-main{min-width:0;color:var(--text,#202633)}
+.bct-release>[data-release-table],.bct-release>[data-effective],.bct-release>[data-batch-detail]{min-width:0}
+.bct-main header small,.bct-main p,.bct-main td small{color:var(--muted,#667085)}
+.bct-main h2{font-size:19px;font-weight:620}
+.bct-main>nav{display:flex;gap:22px;overflow:auto;border-bottom:1px solid #dce0e6;margin-bottom:20px}
+.bct-main>nav a{white-space:nowrap;padding:8px 0;color:#606976;text-decoration:none}.bct-main>nav a[aria-current]{border-bottom:2px solid currentColor;color:#172d4a;font-weight:600}
+.bct-main footer{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.bct-main .ops-page{margin:0;padding:0;min-width:0}.bct-main .ops-page-head{margin-bottom:18px}.bct-empty{padding:14px 16px;color:var(--muted,#667085)}
+.bct-archived{margin:0 0 14px;font-size:13px;color:var(--muted,#667085)}
+.bct-flows{margin:0 0 22px;border-block:1px solid var(--hair,#dce0e6);padding:14px 0}
+.bct-flows :is(h2,h3,p,dl,dd){margin:0}.bct-flows p,.bct-flows small,.bct-next{color:var(--muted,#667085)}
+.bct-flows section{padding:12px 0}.bct-flows section+section{border-top:1px solid var(--hair,#dce0e6)}
+.bct-flows h3{font-size:14px;margin-bottom:8px}
+.bct-flow-path{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.bct-flow-node{border-left:2px solid #9cb8da;padding:4px 8px;overflow-wrap:anywhere}
+.bct-flow-node a{color:#22558b;text-decoration:underline}
+.bct-flow-edge{display:inline-flex;gap:6px;align-items:center;color:#52647d;font-size:12px}
+.bct-flow-branches{display:grid;gap:8px;border-left:1px solid #9cb8da;padding-left:10px}
+.bct-flow-branches>.bct-flow-path{min-height:44px}
+.bct-links a{color:#22558b;margin-right:12px;white-space:nowrap}.bct-main .ops-table-wrap{overflow:auto}
+.bct-create :is(input,select),.bct-main dialog input{padding:7px 10px;border:1px solid #cdd4de;border-radius:5px;background:white}
+.bct-create,.bct-main dialog form{display:grid;gap:18px;padding:24px;max-width:560px}.bct-create label,.bct-main dialog label{display:grid;gap:5px}
+.bct-main dialog{margin:auto;border:1px solid #dce0e6;border-radius:8px}.bct-main dialog::backdrop{background:#14233766}
+.bct-main dialog.bct-drawer{position:fixed;inset:0 0 0 auto;margin:0;width:min(100%,520px);height:100dvh;max-width:100%;max-height:100dvh;padding:0;border-radius:0;overflow:auto;background:white;color:inherit}
+.bct-main .bct-drawer form{min-height:100%;box-sizing:border-box;align-content:start}
+.bct-main .bct-drawer footer{position:sticky;bottom:0;background:white;padding:10px 0;justify-content:flex-end}
+.bct-main .bct-drawer textarea,.bct-release textarea{width:100%;box-sizing:border-box;border:1px solid #aab8ca;border-radius:5px;padding:8px;font:inherit}
+.bct-release [hidden],.bct-main .bct-drawer [hidden]{display:none!important}
+.bct-main .bct-blocked{padding:10px;border-left:3px solid #a44518;background:#fff5ed;color:#813613}
+.bct-main button:disabled{opacity:.55;cursor:not-allowed}
+.bct-release details.bct-more{padding:0}
+.bct-more summary{padding:5px}
+@media(max-width:700px){.bct-flow-path{align-items:stretch;flex-direction:column}.bct-flow-edge b{transform:rotate(90deg)}}
+@media(max-width:700px){
+  .bct-main .ops-table-wrap{max-width:100%;overflow-x:auto}
+  .bct-main .ops-table{table-layout:auto;width:max-content;min-width:100%!important}
+  .bct-main .ops-table :is(td,th){white-space:normal;overflow-wrap:anywhere;max-width:260px}
+}

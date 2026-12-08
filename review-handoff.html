@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BestCheckout 方案与原型评审</title>
+<style>
+  :root { color-scheme: light; color: #172539; background: #eef4fa; font: 16px/1.65 "PingFang SC", "Microsoft YaHei", sans-serif; }
+  body { max-width: 52rem; margin: auto; padding: clamp(1rem, 4vw, 3rem); background: linear-gradient(#e5effa, #fff 24rem); min-height: 100vh; }
+  h1 { line-height: 1.2; margin: .25rem 0; }
+  h2 { margin-bottom: .4rem; }
+  p { margin: .5rem 0 1rem; }
+  nav { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; }
+  a { color: #0956a6; }
+  button { background: #0753a2; border: 0; border-radius: .4rem; color: white; padding: .55rem .9rem; font: inherit; cursor: pointer; }
+  textarea { box-sizing: border-box; display: block; width: 100%; min-height: 23rem; margin-top: .8rem; padding: 1rem; border: 1px solid #aabbd0; border-radius: .5rem; resize: vertical; font: inherit; color: inherit; }
+  #status { margin-inline-start: .5rem; }
+</style>
+<main>
+  <small>BestShopio SaaS / 产品评审</small>
+  <h1>BestCheckout 方案与原型</h1>
+  <p>可直接打开原型, 或复制下方材料给外部 AI 做评审.</p>
+  <nav aria-label="本地原型">
+    <a href="index.html#/templates">模板管理</a>
+    <a href="index.html#/templates/defaults">页管理</a>
+    <a href="index.html#/templates/release">发布记录</a>
+  </nav>
+  <h2><label for="brief">给外部 AI 的评审材料</label></h2>
+  <p>原型链接仅在本机可用. 发给外部 AI 时, 可同时附上这三个页面的截图.</p>
+  <button type="button" id="copy">复制评审材料</button><span id="status" role="status"></span>
+  <textarea id="brief" readonly>请从产品方案和交互两层评审 BestCheckout SaaS 中台原型. 下面是当前设计和可操作路径. 如有附图, 请结合截图评审; 无法直接验证的行为请标为待验证.
+
+一. 业务目标与边界
+- 中台运营管理 BestCheckout 的可复用模板和新店初始化默认页面, 并控制版本分发. 当前是浏览器本地原型, 不做真实店铺分发, 不包含完整主题管理或生产商家编辑器.
+- 模板供商家创建页面时选用. 发布模板改变可用范围, 不直接修改 Live Flow.
+- Page 是带独立版本的成品页面. 全量推广更新新店默认使用的版本; 已有店铺在用的页面不自动覆盖. 创建来源可追溯, 模板后续更新不自动传给 Page.
+
+二. 三个原型页面
+1. 模板管理: 点击左侧二级入口直接看模板列表, 可新建、设计、复制、查看版本历史、发布. 支持页型和行业筛选, 使用简化编辑器.
+2. 页管理: 顶部只读展示 3 条新店初始化 Flow, 节点显示引用的 Page 名称和当前全量版本. 下方管理独立 Page: 新增、设计、查看版本历史, 符合条件才可移除. 这里不改 Flow 拓扑或 Page 绑定.
+   - 新客: Checkout 支付成功后进入 Upsell, 接受或拒绝都到 Thank you.
+   - 老客: Checkout 支付成功后进入 Upsell, 接受直接到 Thank you, 拒绝后进入 Downsell, 再到 Thank you.
+   - Checkout A/B: 同一结账节点的两个变体各占 50%, 支付成功后到 Thank you.
+   - 初始化种子有 9 个 Page, 其中 8 个被引用. 10 条绑定包含共用的 Thank you; 新客 Downsell 未绑定.
+3. 发布管理: 主页面叫发布记录. 每个对象的每个版本一行; 展开后看各批次、店铺结果及操作历史. 已分发但没有历史批次的版本也能看到. 列表沿用中台收费页的搜索、常显筛选和表格模式.
+   - 搜索字段: 关键词、对象名称、批次号、操作人.
+   - 筛选: 对象类型(全部类型 / 模板 / 页面)与内容级联, 另有范围、结果. 不提供版本、当前状态或单独店铺筛选. 在批次内一次查看所有目标店铺结果.
+
+三. 发布操作与状态
+- 提交版本后系统递增版本号. 先发指定店铺试点, 登记测试, 完成产品、设计及运营三方验收, 再从符合条件的原批次推广到全量. 发布结果指批次内店铺分发成功与否, 和测试/验收通过与否分开. 原型可模拟一次依赖检查失败.
+- 批次撤回只影响仍归属该批次的生效范围. 同一家店若后来被重新分发同一版本, 旧批次也不能误撤. 整版撤回影响更广, 有引用保护. 提交撤回前预览影响范围, 确认后新增关联记录.
+- 当前状态没有手动编辑入口, 由当前分发状态和批次进度推导, 如待测试、待验收、试点中、全量生效、定向生效、已撤回. 当前范围指全局或指定店铺. 默认数据里常同时显示"全量生效 / 全局".
+
+四. 请重点评审
+1. 运营能否快速理解模板与 Page 的差别, 并找到正确入口?
+2. 发布状态是否混合了审批进度和分发生效结果? 如何优化"当前状态 / 当前范围"两列与下一步操作?
+3. 版本主行与批次详情的层级是否合理? 失败批次、待办动作和两种撤回是否好找且不易误操作?
+4. 只读初始化 Flow 能否清楚表达分支和引用关系? 是否还缺用于核对的关键信息?
+5. 给出优先级: 方案层必改 3 项, 原型可快速调整 5 项, 可延后的事项. 每条说明对应用户任务、建议改法、如何验收. 区分材料可证实的事实、你的推断、待补证据.
+
+未定事项: 生产环境真实失败场景与权限策略, 存量店铺未引用但已被商家编辑的 Page 是否替换, 简化编辑器与生产编辑器的能力差距.</textarea>
+</main>
+<script>
+  const brief = document.getElementById('brief');
+  const status = document.getElementById('status');
+  document.getElementById('copy').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(brief.value);
+      status.textContent = '已复制';
+    } catch {
+      brief.select();
+      status.textContent = '已选中, 请按 Command+C 或 Ctrl+C 复制';
+    }
+  });
+</script>
+</html>
