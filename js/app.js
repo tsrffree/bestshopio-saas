@@ -49,7 +49,7 @@
       { id: 'stores', label: 'Stores', icon: P.stores },
       { id: 'templates', label: '模板管理', icon: P.file, children: [
         {id:'tpl-defaults',label:'页面管理',href:'#/templates/defaults'},
-        {id:'tpl-release',label:'发布管理',href:'#/templates/release'}
+        {id:'tpl-release',label:'分发管理',href:'#/templates/release'}
       ] },
       { id: 'billing', label: 'BestCheckout billing', icon: P.billing, children: [
         { id: 'billing-prices', label: 'Price books', href: '#/billing/prices' },

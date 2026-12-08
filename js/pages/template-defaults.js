@@ -5,6 +5,12 @@
   const clone = value => JSON.parse(JSON.stringify(value));
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
   const labels = { checkout: 'Checkout', upsell: 'Upsell', downsell: 'Downsell', thankyou: 'Thank you' };
+  const templates = [
+    {id:'checkout', name:'Default Checkout', types:['Checkout']},
+    {id:'offer', name:'Default Offer', types:['Upsell','Downsell']},
+    {id:'thanks', name:'Default Thank You', types:['Thank you']}
+  ];
+  window.BCTInitialTemplates = templates;
   const newName = 'New Customer Offer', repeatName = 'Returning Customer Offer';
   // Bestcheckout/main, bestcheckout/js/app.js blob 212713ab85c14e8c89d047bbd63e3bbc6f1bb105.
   // Page catalog + fnDefault/fnStarter: actual page nodes only, not unused offer templates.
@@ -21,7 +27,7 @@
       ['new-customer-upsell','upsell',newName], ['returning-customer-upsell','upsell',repeatName],
       ['new-customer-downsell','downsell',newName], ['returning-customer-downsell','downsell',repeatName],
       ['default','thankyou','Default Thank You']
-    ].map(([id,type,name]) => ({id,type,name,source:({checkout:'checkout:v1',thankyou:'thanks:v1'})[type] || 'offer:v1'}));
+    ].map(([id,type,name]) => ({id,type,name,source:templates.find(t=>t.types.includes(labels[type])).id+':v1'}));
     const bindings = starters.flatMap(([flow,,nodes]) => nodes.map(([slot,page]) => ({flow,slot,page})));
     const active = {rows,bindings};
     return {version:1, active, draft:clone(active)};

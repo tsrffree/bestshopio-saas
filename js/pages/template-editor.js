@@ -69,7 +69,7 @@
         return s;
       });
     });
-    return {name,industry:'',types,blocks,style:{accent, background:'#f3f4f1',width, radius:8}};
+    return {name,types,blocks,style:{accent, background:'#f3f4f1',width, radius:8}};
   }
   const art = `<svg class="bcte-art" viewBox="0 0 200 158" role="img" aria-label="随行水瓶示意图">
     <defs><pattern id="bcte-stripes" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M0 8L8 0" stroke="#adbcaa" opacity=".24"/></pattern></defs>
@@ -142,7 +142,7 @@
       shell.innerHTML=`<header class="bcte-top"><div><small>BestCheckout / ${e(objectType)} 设计草稿</small><a target="_blank" rel="noopener" href="https://tsrffree.github.io/Bestcheckout/app/#/online-store/edit/aura/${encodeURIComponent(page.toLowerCase().replace(/ /g,''))}?from=bestcheckout">对照商家 Theme Editor (公开原型)</a><strong>${e(d.name || '未命名模板')}</strong></div><div>${btn('cancel','返回')}${btn('save','保存草稿')}${btn('submit','提交发布版本','class="bcte-primary"')}</div></header>
         <nav class="bcte-nav">${d.types.map(t=>btn('page',e(t),`data-page="${e(t)}" aria-pressed="${page===t}"`)).join('')}<span></span>${btn('desktop','桌面',`aria-pressed="${!mobile}"`)}${btn('mobile','移动',`aria-pressed="${mobile}"`)}</nav>
         <div class="bcte-status" role="status">${e(status)}</div><div class="bcte-work"><aside class="bcte-panel"><h3>页面结构</h3>${tree.map(s=>row(s)+(s===parent?(s.blocks||[]).map(b=>row(b,s)).join(''):'')).join('')}<div class="bcte-add"><select aria-label="可添加的区段" data-new="section">${options(allowed(page))}</select>${btn('add','添加区段')}</div></aside>
-        <div class="bcte-canvas"><div class="bcte-paper"></div></div><aside class="bcte-panel"><h3>${e(objectType)}设置</h3>${input(objectType+'名称','name',d.name)}<div class="bct-industry"></div><div class="bcte-pair">${input('强调色','accent',d.style.accent,'color')}${input('画布背景','background',d.style.background,'color')}</div>${input('内容宽度 (360-1200 px)','width',d.style.width,'number')}${input('圆角 (0-30 px)','radius',d.style.radius,'number')}
+        <div class="bcte-canvas"><div class="bcte-paper"></div></div><aside class="bcte-panel"><h3>${e(objectType)}设置</h3>${input(objectType+'名称','name',d.name)}${objectType==='页面'?'<div class="bct-industry"></div>':''}<div class="bcte-pair">${input('强调色','accent',d.style.accent,'color')}${input('画布背景','background',d.style.background,'color')}</div>${input('内容宽度 (360-1200 px)','width',d.style.width,'number')}${input('圆角 (0-30 px)','radius',d.style.radius,'number')}
         ${selected?`<h3>编辑${selected===parent?'区段':'内容块'} / ${e(labels[selected.kind] || selected.kind)}</h3><label>显示文本<textarea data-field="text">${e(selected.text)}</textarea></label>
           ${['media','image','video'].includes(selected.kind)?input(selected.kind==='video'?'视频 URL':'图片 URL','url',selected.url || ''):''}
           ${selected.kind==='product'?`<label>商品布局<select data-field="layout"><option value="side">左右排列</option><option value="stack" ${selected.layout==='stack'?'selected':''}>上下排列</option></select></label>`:''}
@@ -150,7 +150,7 @@
           <label>文本对齐<select data-field="align">${[['','跟随默认'],['left','居左'],['center','居中'],['right','居右']].map(([key,title])=>`<option value="${key}" ${key===selected.align?'selected':''}>${title}</option>`).join('')}</select></label>
           <div class="bcte-tools">${btn('up','上移',idx<=0?'disabled':'')}${btn('down','下移',idx>=list.length-1?'disabled':'')}${btn('hide',selected.hidden?'显示':'隐藏')}${btn('remove','移除')}</div>
           <div class="bcte-add"><select data-new="block" aria-label="可添加的内容块">${options(children(parent.kind))}</select>${btn('child','添加内容块')}</div>`:''}</aside></div>`;
-      BCTIndustries.mount(shell.querySelector('.bct-industry'),d.industry,industries,v=>d.industry=v);
+      if(objectType==='页面')BCTIndustries.mount(shell.querySelector('.bct-industry'),d.industry,industries,v=>d.industry=v);
       preview();
     }
     function validate() {
@@ -192,7 +192,7 @@
         if(a==='page'){page=el.dataset.page;pick(view()[0]);}
         if(a==='desktop' || a==='mobile') mobile=a==='mobile';
         if(a==='save' || a==='submit' || a==='cancel'){
-          if(a!=='cancel' && !BCTIndustries.values(d.industry).length){status='请选择适用行业或全选';render();return;}
+          if(objectType==='页面' && a!=='cancel' && !BCTIndustries.values(d.industry).length){status='请选择适用行业或全选';render();return;}
           if(a==='submit' && (status=validate())){render();return;}
           const cb={save:onSave,submit:onSubmit,cancel:onCancel}[a]; if(cb)cb(clone(d)); return;
         }
