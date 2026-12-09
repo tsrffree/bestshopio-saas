@@ -27,15 +27,16 @@
     return derive(t);
   }
 
-  function phase(t) {
+  function phase(t, logs = []) {
     const version = latest(t);
     if (!version) return 'empty';
     const release = releaseOf(t);
     if (release && release.n === version.n && release.withdrawn) return 'withdrawn';
-    if (release && release.n === version.n && !release.withdrawn) return release.scope === 'full' || t.global === version.n ? 'full' : 'frozen';
+    if (release && release.n === version.n && !release.withdrawn) return release.scope === 'full' || t.global === version.n ? 'full' : 'target';
     if (t.releaseWithdrawn?.[version.n]) return 'withdrawn';
     if (t.global === version.n) return 'full';
-    if (Object.values(t.pins || {}).includes(version.n)) return 'frozen';
+    if (Object.values(t.pins || {}).includes(version.n)) return 'target';
+    if ((t.globalHistory || []).includes(version.n) || logs.some(l => l.templateId === t.id && l.n === version.n && ['publish','retry','full','withdraw','distribute'].includes(l.action))) return 'distributed';
     return 'open';
   }
 
@@ -47,51 +48,41 @@
 
   function log(state, entry) {
     if (!state) return;
-    (state.logs ||= []).unshift({id: crypto.randomUUID(), at: new Date().toISOString(), actor: '中台演示账号', ...entry});
+    (state.logs ||= []).unshift({id: crypto.randomUUID(), at: new Date().toISOString(), actor: 'ops.amy', ...entry});
   }
 
-  function publish(t, design, note) {
-    if (!t || t.kind === 'page') return {ok: false};
-    if (phase(t) === 'frozen') return {ok: false, blocked: true};
-    const snapshot = clean(design);
+  function publish(t, design, note, logs) {
+    if (!t || t.kind === 'page' || !t.draft || typeof t.draft !== 'object') return {ok: false};
+    const snapshot = clean(t.draft);
     const now = new Date().toISOString();
-    if (phase(t) === 'open') {
-      const version = latest(t);
-      Object.assign(version, {design: snapshot, note, actor: '中台演示账号', at: now});
-      delete version.major;
-      delete version.minor;
-      delete t.draft;
-      delete t.draftBase;
-      return {ok: true, n: version.n, overwritten: true};
+    const pending = phase(t, logs) === 'open' ? latest(t) : null;
+    let n, overwritten = false;
+    if (pending) {
+      pending.design = snapshot;
+      pending.note = note;
+      pending.actor = '中台演示账号';
+      pending.at = now;
+      n = pending.n;
+      overwritten = true;
+    } else {
+      n = (latest(t)?.n || 0) + 1;
+      (t.versions ||= []).push({n, design: snapshot, note, actor: '中台演示账号', at: now});
     }
-    const n = (latest(t)?.n || 0) + 1;
-    (t.versions ||= []).push({n, design: snapshot, note, actor: '中台演示账号', at: now});
     delete t.draft;
     delete t.draftBase;
-    return {ok: true, n, overwritten: false};
+    return {ok: true, n, overwritten};
   }
 
   function save(t, design) {
     if (!t || t.kind === 'page') return {ok: false};
     const snapshot = clean(design);
-    if (phase(t) === 'open') {
-      const version = latest(t);
-      version.design = snapshot;
-      version.at = new Date().toISOString();
-      delete version.major;
-      delete version.minor;
-      delete t.draft;
-      delete t.draftBase;
-      return {ok: true, held: false, n: version.n};
-    }
-    const during = phase(t) === 'frozen';
     t.draft = snapshot;
     t.draftBase = latest(t)?.n ?? null;
-    return {ok: true, held: true, during, n: latest(t)?.n ?? null};
+    return {ok: true, held: true, n: t.draftBase};
   }
 
   function distribute(state, t, shopIds) {
-    if (!t || t.kind === 'page' || phase(t) !== 'open') return {ok: false};
+    if (!t || t.kind === 'page' || phase(t, state?.logs) !== 'open') return {ok: false};
     const version = latest(t);
     const ids = [...new Set(shopIds || [])].filter(Boolean);
     if (!version || !ids.length) return {ok: false};
@@ -105,21 +96,8 @@
     return {ok: true, n: version.n, previous};
   }
 
-  function makeFull(state, t) {
-    const release = releaseOf(t);
-    if (!t || t.kind === 'page' || !release || release.withdrawn || release.scope === 'full' || t.global === release.n) return {ok: false};
-    const n = release.n;
-    const ids = [...new Set([...shops(), ...Object.keys(t.pins || {}), ...(release.shops || [])])];
-    const rows = ids.map(id => ({id, before: t.pins?.[id] ?? t.global ?? null, after: n, detail: '改为全量'}));
-    t.global = n;
-    t.globalHistory = [...new Set([...(t.globalHistory || []), n])];
-    t.pins = {};
-    t.pinBatch = {};
-    const at = new Date().toISOString();
-    t.release = {...release, scope: 'full', previous: release.previous ?? null, withdrawn: false, fullAt: at, derived: false};
-    log(state, {at, name: t.name, templateId: t.id, n, action: 'full', scope: 'global', rows});
-    return {ok: true, n};
-  }
+  // Legacy target batches cannot be promoted through a stale UI.
+  function makeFull() { return {ok: false}; }
 
   function withdraw(state, t, reason) {
     const release = releaseOf(t);
@@ -155,6 +133,6 @@
 
   window.BCTTemplateFlow = {
     latest, phase, releaseOf, publish, save, distribute, makeFull, withdraw, rollbackText,
-    canDistribute: t => phase(t) === 'open' ? latest(t) : null
+    canDistribute: (t, logs) => t && t.kind !== 'page' && phase(t, logs) === 'open' ? latest(t) : null
   };
 })();

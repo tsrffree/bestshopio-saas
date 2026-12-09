@@ -5,31 +5,26 @@
   const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const types=['Checkout','Upsell','Downsell','Thank you'];
   function label(t,n){
-    if(n==null)return !t||t.kind==='page'?'未发布':'未分发';
+    if(n==null)return !t||t.kind==='page'?'Not published':'Not distributed';
     return 'v'+Number(n);
   }
   window.BCTVersionLabel=label;
-  function confirmTemplate(host,t,commit){
+  function confirmTemplate(host,t,commit,logs){
+    if(!t?.draft)return;
     const flow=window.BCTTemplateFlow,dlg=document.createElement('dialog');
     dlg.className='bct-template-modal';
-    if(flow.phase(t)==='frozen'){
-      dlg.innerHTML='<form class="modal-body bct-create"><h3>当前不能发</h3><p>这一版已分发给店铺, 还没改为全量, 也没撤回. 不会产生下一版.</p><footer class="modal-foot"><button type="button" class="btn btn-primary">知道了</button></footer></form>';
-      host.append(dlg);dlg.showModal();dlg.onclose=()=>dlg.remove();dlg.querySelector('button').onclick=()=>dlg.close();
-      return;
-    }
-    const open=flow.phase(t)==='open',n=open?flow.latest(t).n:(flow.latest(t)?.n||0)+1;
-    dlg.innerHTML=`<form class="modal-body bct-create"><h3>发布为版本</h3><p>${open?`仍是 v${n}. 再次发布会覆盖这一份, 版本号不变.`:`将发布为 v${n}.`}</p><p>店铺还不能用. 分发前再次发布仍是这个版本号.</p><label>变更说明<input name="note" required maxlength="240" placeholder="用一句话说明本次变化"></label><footer class="modal-foot"><button type="button" class="btn btn-default">取消</button><button class="btn btn-primary">发布为版本</button></footer></form>`;
+    dlg.setAttribute('aria-labelledby','bct-publish-title');
+    const pending=flow.canDistribute(t,logs);
+    const n=pending?pending.n:(flow.latest(t)?.n||0)+1;
+    dlg.innerHTML=`<header class="modal-head"><h2 id="bct-publish-title">Publish version</h2><button type="button" class="modal-x" aria-label="Close">${PC.ico(PC.P.close,18)}</button></header><form id="bct-publish-template-form" class="modal-body bct-create"><p>This publishes the saved draft as <span class="i18n-skip">v${n}</span>.</p><p>Changes inside the merchant editor are not written back.</p><p>Only this version can be distributed. The live store version stays unchanged.</p></form><footer class="modal-foot"><button type="button" class="btn btn-default">Cancel</button><button form="bct-publish-template-form" class="btn btn-primary">Publish version</button></footer>`;
     host.append(dlg);
-    const form=dlg.querySelector('form'),note=form.elements.note;
-    dlg.onclose=()=>dlg.remove();dlg.querySelector('button').onclick=()=>dlg.close();
-    note.oninput=()=>note.setCustomValidity('');
+    const form=dlg.querySelector('form');
+    dlg.onclose=()=>dlg.remove();dlg.querySelectorAll('button[type=button]').forEach(b=>b.onclick=()=>dlg.close());
     form.onsubmit=e=>{
       e.preventDefault();
-      if(flow.phase(t)==='frozen'){dlg.close();return;}
-      if(!note.value.trim()){note.setCustomValidity('请填写变更说明');note.reportValidity();return;}
-      dlg.close();commit({n},note.value.trim());
+      dlg.close();commit('');
     };
-    dlg.showModal();note.focus();
+    dlg.showModal();dlg.querySelector('.btn-primary').focus();
   }
   function initialAsset({id,name,types}){
     const design=BCTSeed(name,types);
@@ -46,30 +41,95 @@
     });
     return {templates,logs:[]};
   }
+  function stableDesign(id,name,pageTypes){
+    const design=copy(BCTSeed(name,pageTypes));
+    let n=0;
+    const stamp=block=>{
+      if(!block||typeof block!=='object')return;
+      block.id=id+'-b'+(++n);
+      (block.blocks||[]).forEach(stamp);
+    };
+    (design.blocks||[]).forEach(stamp);
+    return design;
+  }
+  function demoResetTemplate({id,name,types,draft,note}){
+    const design=stableDesign(id,name,types);
+    const template={id,name,types:design.types,versions:[{n:1,design,note:'模板首版',actor:'ops.amy',at:'2026-12-09T06:00:00.000Z'}],global:1,globalHistory:[1],pins:{}};
+    if(draft){
+      template.draft=copy(design);
+      template.draftBase=1;
+      return template;
+    }
+    template.versions.push({n:2,design:copy(design),note,actor:'ops.amy',at:'2026-12-09T06:10:00.000Z'});
+    return template;
+  }
+  // The merchant editor does not write drafts back. Restore only these rows once per page load, so a refresh repeats the demo and in-page navigation still shows the result.
+  function resetDemoTemplates(s){
+    if(resetDemoTemplates.done)return false;
+    resetDemoTemplates.done=true;
+    const specs=[
+      {id:'checkout-plus',name:'Checkout Plus',types:['Checkout'],draft:true},
+      {id:'demo-multi',name:'演示 - 品牌结账模板',types:['Checkout'],draft:true},
+      {id:'offer-plus',name:'Offer Plus',types:['Upsell','Downsell'],note:'替换加售商品卡'},
+      {id:'thankyou-plus',name:'Thank You Plus',types:['Thank you'],note:'感谢页增加订单摘要'}
+    ];
+    const ids=new Set(specs.map(spec=>spec.id));
+    let changed=false;
+    if(Array.isArray(s.logs)){
+      const kept=s.logs.filter(log=>!ids.has(log.templateId));
+      if(kept.length!==s.logs.length){s.logs=kept;changed=true;}
+    }
+    s.templates||=[];
+    for(const spec of specs){
+      const fresh=demoResetTemplate(spec);
+      const index=s.templates.findIndex(t=>t.id===spec.id);
+      if(index<0){s.templates.unshift(fresh);changed=true;continue;}
+      if(JSON.stringify(s.templates[index])!==JSON.stringify(fresh)){s.templates[index]=fresh;changed=true;}
+    }
+    return changed;
+  }
+  function shownNoteVersion(t,logs){
+    const pending=window.BCTTemplateFlow?.canDistribute(t,logs);
+    if(pending)return pending;
+    if(t?.global==null||t.releaseWithdrawn?.[t.global])return null;
+    return (t.versions||[]).find(v=>Number(v.n)===Number(t.global))||null;
+  }
+  const mockChangeNotes=['调整结账页顶部间距','替换加售商品卡','感谢页增加订单摘要'];
+  function ensureChangeNotes(s){
+    let filled=0,changed=false;
+    for(const t of s.templates||[]){
+      if(filled>=mockChangeNotes.length)break;
+      const version=shownNoteVersion(t,s.logs);
+      if(!version||String(version.note||'').trim())continue;
+      version.note=mockChangeNotes[filled++];
+      changed=true;
+    }
+    return changed;
+  }
+  const mockLogNotes=[
+    ['checkout-plus','调整结账页顶部间距'],
+    ['demo-pilot','替换加售商品卡'],
+    ['demo-draft','感谢页增加订单摘要'],
+    ['page-standard','新客优惠页补充支付说明'],
+    ['page-returning-checkout','老客回流页缩短加售文案'],
+    ['page-checkout-a','结账变体 A 收紧顶部间距, 移动端订单摘要改成两列']
+  ];
+  function ensureLogNotes(s){
+    let changed=false;
+    for(const [templateId,note] of mockLogNotes){
+      const log=(s.logs||[]).find(item=>item.action==='publish'&&item.templateId===templateId&&!String(item.note||'').trim());
+      if(!log)continue;
+      log.note=note;
+      changed=true;
+    }
+    return changed;
+  }
   const button=(act,text,primary=false)=>`<button type="button" class="btn ${primary?'btn-primary':'btn-default'}" data-a="${act}">${esc(text)}</button>`;
   const options=vals=>vals.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('');
-  const I=window.BCTIndustries;
-  const pinCount=(t,n)=>Object.values(t.pins||{}).filter(v=>v===n).length;
-  const sourceVersion=t=>[...t.versions].reverse().find(v=>!t.releaseWithdrawn?.[v.n]&&(v.n===t.global||pinCount(t,v.n)));
+  const sourceVersion=t=>t.global!=null&&!t.releaseWithdrawn?.[t.global]?t.versions.find(v=>v.n===t.global):null;
   // Keep retired fixtures available to historical references, never as new sources.
   const eligibleTemplate=t=>!/^layout-[3-9]$|^demo-/.test(t.id);
-  function effectiveLine(t,n){
-    if(t.releaseWithdrawn?.[n])return null;
-    const parts=[t.global===n?'全量默认':'',pinCount(t,n)?`指定 ${pinCount(t,n)} 店`:''].filter(Boolean);
-    return parts.length?`${label(t,n)} ${parts.join(' / ')}`:null;
-  }
-  function effectiveVersions(t){
-    const active=new Set([t.global,...Object.values(t.pins||{})].filter(n=>n!=null));
-    return [...active].sort((a,b)=>b-a).map(n=>effectiveLine(t,n)).filter(Boolean);
-  }
-  function pendingVersions(t,logs){
-    const distributed=new Set([t.global,...(t.globalHistory||[]),...Object.values(t.pins||{})]);
-    for(const log of logs||[]){
-      if(log.templateId===t.id&&['publish','retry'].includes(log.action)&&log.rows?.some(r=>!r.failed))distributed.add(log.n);
-    }
-    return [...t.versions].reverse().filter(v=>!t.releaseWithdrawn?.[v.n]&&!distributed.has(v.n)).map(v=>label(t,v.n));
-  }
-  const cellLines=lines=>lines.map(line=>`<div>${esc(line)}</div>`).join('');
+  const currentVersion=t=>t.global!=null&&!t.releaseWithdrawn?.[t.global]?label(t,t.global):'';
   window.BCTLibrary=function(root,parts){
     const [page='library',id,number]=parts;
     const mode=new URLSearchParams(location.search).get('demo');
@@ -78,7 +138,7 @@
     const storage=demo?sessionStorage:localStorage;
     let original=storage.getItem(key);
     const state=original?JSON.parse(original):seed();
-    BCTPageVersions.init(state);
+    const createdPages=BCTPageVersions.init(state)===true;
     if(mode==='release'&&!original)seedReleaseDemo(state);
     if(mode==='templates'&&!original)seedTemplateDemo(state);
     // Older release demos reused built-in IDs for their trial records. Keep those
@@ -91,10 +151,17 @@
         }
       }
     }
+    const pagesAdded=!demo&&BCTPageVersions.ensureDemoPages(state);
+    const templatesReset=!demo&&resetDemoTemplates(state);
+    const notesAdded=!demo&&ensureChangeNotes(state);
+    const logNotesAdded=!demo&&ensureLogNotes(state);
     const assets=[...state.templates,...state.pages],t=assets.find(x=>x.id===id),isPage=t?.kind==='page';
     function save(){
-      if(storage.getItem(key)!==original){alert('模板已在其他窗口更新, 请重新打开后核对.'); location.reload();throw Error('Concurrent update');}
+      if(storage.getItem(key)!==original){alert('This template changed in another window. Reopen it and check again.'); location.reload();throw Error('Concurrent update');}
       const next=JSON.stringify(state);storage.setItem(key,next);original=next;
+    }
+    if(!demo&&(createdPages||pagesAdded||templatesReset||notesAdded||logNotesAdded)){
+      try{save();}catch(err){}
     }
     if(window.__bctLibraryFocus)window.removeEventListener('focus',window.__bctLibraryFocus);
     window.__bctLibraryFocus=()=>{if(document.querySelector('dialog[open]'))return;if(storage.getItem(key)!==original)location.reload();};
@@ -102,18 +169,25 @@
     const go=(where='')=>{location.hash=base+(where?'/'+where:'');};
     root.innerHTML='<section class="bct-main"><main></main></section>';
     const main=root.querySelector('.bct-main main');
-    function launch(item){
-      if(!original)save();
+    function workspaceUrl(item){
       const url=new URL('template-workspace.html',location.href);
       url.searchParams.set('id',item.id);
       const surface={'Checkout':'checkout','Thank you':'thankyou','Upsell':'upsell','Downsell':'downsell'}[item.types?.[0]];
       if(surface)url.searchParams.set('page',surface);
       if(demo)url.searchParams.set('demo',mode);
-      if(!window.open(url,'_blank'))location.assign(url);
+      return url;
     }
+    function launch(item){
+      if(!original)save();
+      const url=workspaceUrl(item);
+      if(window.open(url,'_blank'))return true;
+      location.assign(url);
+      return false;
+    }
+
     const releaseContext={state,assets,save,initialVersion:Number(number),recordId:page==='release'?t?.id:null,demo,library:asset=>go(asset?.kind==='page'?'defaults':'library'),refs:(x,n)=>x.kind==='page'?(x.global===n?BCTPageVersions.refs(state,x).map(BCTPageVersions.slot):[]):state.pages.filter(p=>!p.archived&&p.source===`${x.id}:v${n}`).map(p=>`${p.name} / ${BCTPageVersions.typeText(p.types)}`)};
     const selectable=t=>eligibleTemplate(t)&&!(mode==='release'&&/^演示 - /.test(t.name)&&['checkout','offer','thanks'].includes(t.id));
-    if(page==='defaults')return BCTPageVersions.pages(main,state,save,go,selectable);
+    if(page==='defaults')return BCTPageVersions.pages(main,state,save,go,selectable,launch);
     if(page==='history'){
       if(!isPage){go();return;}
       BCTPageVersions.detail(main,state,t,go);
@@ -121,65 +195,53 @@
     }
     if(['release','records','logs'].includes(page)||(page==='publish'&&t))return BCTRelease(main,releaseContext,page==='publish'?id:undefined);
     if(page==='edit'&&t){
-      if(!isPage){
-        main.innerHTML=button('launch','打开模板编辑器',true);
-        main.querySelector('button').onclick=()=>launch(t);
+      if(isPage){
+        if(launch(t))go('defaults');
         return;
       }
-      const latest=t.versions.at(-1)?.design,baseVersion=t.versions.find(v=>v.n===Number(number));
-      function start(initial){
-        const newId=id;
-        function persist(design,submit,note,version){
-          if(isPage&&!I.values(design.industry).length)return;
-          if(!isPage)delete design.industry;
-          const target=t;
-          Object.assign(target,{name:design.name.trim()||(isPage?'未命名页面':'未命名模板'),...(isPage?{industry:design.industry}:{}),types:design.types});
-          if(submit){target.versions.push({...version,n:version?.n??(target.versions.at(-1)?.n||0)+1,design:copy(design),note,actor:'中台演示账号',at:new Date().toISOString()}); delete target.draft; delete target.draftBase;}
-          else {target.draft=copy(design);target.draftBase=baseVersion?.n||target.draftBase||target.versions.at(-1)?.n;}
-          save();go(submit?'publish/'+newId:'history/'+newId);
-        }
-        BCTEditor(main,copy(initial),d=>persist(d,false),d=>{
-          if(!isPage)return confirmTemplate(main,t,(_v,note)=>{
-            const result=window.BCTTemplateFlow.publish(t,d,note);
-            if(!result.ok)return;
-            save();go('library');
-          });
-          const dlg=document.createElement('dialog');
-          dlg.innerHTML='<form method="dialog"><h3>提交发布版本</h3><p>本次设计将固定为独立版本, 提交后可选择发布范围.</p><label>变更说明<input required maxlength="240" placeholder="说明本次设计变化"></label><footer><button type="button" class="btn btn-default">取消</button><button class="btn btn-primary">提交版本</button></footer></form>';
-          main.append(dlg);dlg.showModal();dlg.onclose=()=>dlg.remove();dlg.querySelector('button').onclick=()=>dlg.close();
-          dlg.querySelector('form').onsubmit=e=>{e.preventDefault();const note=dlg.querySelector('input').value.trim();if(note){dlg.close();persist(d,true,note);}};
-        },()=>go(isPage?'defaults':'library'),isPage?['通用',...new Set([...I.preset,...state.templates.flatMap(x=>I.values(x.industry)).filter(v=>v!=='通用')])]:[],isPage?'页面':'模板');
-      }
-      if(baseVersion&&t.draft&&!confirm('已有草稿. 从历史版重新开始? 保存前不会覆盖原草稿.')){go('history/'+id);return;}
-      return start(baseVersion?.design||t.draft||latest);
+      main.innerHTML=button('launch','Open template editor',true);
+      main.querySelector('button').onclick=()=>launch(t);
+      return;
     }
-    main.innerHTML=`<section class="ops-page ops-page-stores"><header class="ops-page-head"><h1 class="ops-title page-title">模板管理</h1><div class="ops-head-actions">${button('new','新建模板',true)}</div></header>${mode==='templates'?'<p>模板评审演示. 本标签页的数据独立保存.</p>':''}<p>创建或编辑将打开对应页型的商家原生演示. 编辑器内的保存和发布仅用于该演示, 不写回中台模板, 不生成模板版本.</p><div role="status" data-template-result></div><div data-list class="bct-template-list"></div></section>`;
+    main.innerHTML=`<section class="ops-page ops-page-stores"><header class="ops-page-head"><h1 class="ops-title page-title">Templates</h1><div class="ops-head-actions">${button('new','New template',true)}</div></header><div role="status" data-template-result></div><div data-list class="bct-template-list"></div></section>`;
     const F=BCTList.filter;
     const memory={};
-    const draw=()=>BCTList.mount(main.querySelector('[data-list]'),{memory,fields:[['name','模板名称'],['id','模板 ID']], filters:[F('type','页型',types.map(type=>[type,BCTPageVersions.typeText([type])])),F('scope','生效范围',['全量默认','指定店铺','未分发'])],columns:['模板名称','适用页型','生效版本','待分发版本','操作'],
-      rows:({field,search,match})=>state.templates.filter(x=>{
-        const global=x.global!=null&&!x.releaseWithdrawn?.[x.global],target=Object.values(x.pins||{}).some(n=>!x.releaseWithdrawn?.[n]);
-        return String(x[field]).toLowerCase().includes(search)&&match('type',x.types)&&match('scope',[...(global?['全量默认']:[]),...(target?['指定店铺']:[]),...(!global&&!target?['未分发']:[])]);
-      }),row:x=>`<tr><td><strong>${esc(x.name)}</strong></td><td>${esc(BCTPageVersions.typeText(x.types))}</td><td>${cellLines(effectiveVersions(x))||'<small>未分发</small>'}</td><td>${cellLines(pendingVersions(x,state.logs))||'<small>无</small>'}</td><td data-template="${esc(x.id)}"><div class="bct-list-actions">${x.versions.length?button('distribute','分发',true):'<button type="button" class="btn btn-primary" disabled title="请先发布为版本">分发</button>'}${button('edit','编辑')}${button('copy','复制')}</div></td></tr>` });
+    const flow=window.BCTTemplateFlow, candidate=x=>flow.canDistribute(x,state.logs);
+    const draw=()=>{
+      BCTList.mount(main.querySelector('[data-list]'),{memory,fields:[['name','Template name']],searchLabel:'Search template name',filters:[F('type','Page type',types.map(type=>[type,BCTPageVersions.typeText([type])]),'All page types')],columns:['Template name','Page types','Online version','Version to distribute','Draft','Actions'],
+      rows:({search,match})=>state.templates.filter(x=>String(x.name).toLowerCase().includes(search)&&match('type',x.types)),
+      row:x=>{
+        const v=candidate(x);
+        const referenced=state.pages.some(p=>!p.archived&&String(p.source||'').startsWith(x.id+':'));
+        const remove=referenced?'<button type="button" class="btn btn-default" data-a="delete" disabled title="Referenced by a page">Delete</button>':button('delete','Delete');
+        const publish=x.draft?'<button type="button" class="btn btn-default bct-draft-publish" data-a="publish">Publish version</button>':'';
+        const draft=x.draft?`Has draft${publish}`:'<small>No draft</small>';
+        const distribute=v?button('distribute','Distribute',true):'<button type="button" class="btn btn-primary" disabled title="No version to distribute">Distribute</button>';
+        return `<tr data-template="${esc(x.id)}"><td><strong>${esc(x.name)}</strong></td><td>${BCTPageVersions.typeHtml(x.types)}</td><td>${esc(currentVersion(x))||'<small>Not distributed</small>'}</td><td>${v?esc(label(x,v.n)):'<small>No pending version</small>'}</td><td>${draft}</td><td><div class="bct-list-actions">${button('edit','Edit')}${button('copy','Copy')}${distribute}${remove}</div></td></tr>`;
+      } });
+      const pop=document.querySelector('.bct-flow-pop');
+      if(pop){pop.hidden=true;pop.innerHTML='';delete pop.dataset.for;}
+      window.BCTFlowTip?.(main.querySelector('[data-list]'));
+    };
     const notify=text=>{main.querySelector('[data-template-result]').textContent=text;};
     function open(action,item,trigger){
       const dlg=document.createElement('dialog');
-      dlg.className='bct-template-modal';
+      dlg.className='bct-template-modal bct-template-modal--form';
       dlg.setAttribute('aria-labelledby','bct-template-modal-title');
-      const title={new:'新建模板',edit:'编辑模板',copy:'复制模板',publish:'分发模板'}[action];
-      dlg.innerHTML=`<header class="modal-head"><h2 id="bct-template-modal-title">${title}</h2><button type="button" class="modal-x" data-modal-close aria-label="关闭">${PC.ico(PC.P.close,18)}</button></header><div data-modal-content></div>`;
+      const title={new:'New template',edit:'Edit template',copy:'Copy template',publish:'Distribute template'}[action];
+      dlg.innerHTML=`<header class="modal-head"><h2 id="bct-template-modal-title">${title}</h2><button type="button" class="modal-x" data-modal-close aria-label="Close">${PC.ico(PC.P.close,18)}</button></header><div data-modal-content></div>`;
       dlg.querySelector('[data-modal-close]').onclick=()=>dlg.close();
       dlg.onclose=()=>{dlg.remove();if(trigger?.isConnected)trigger.focus();else main.querySelector('[data-a="new"]')?.focus();if(!trigger&&['new','copy'].includes(page))go();};
       const content=dlg.querySelector('[data-modal-content]');
       main.append(dlg);
       dlg.showModal();
       const sources=state.templates.filter(selectable).map(x=>({x,v:sourceVersion(x)})).filter(x=>x.v);
-      content.innerHTML=`<form id="bct-template-form" class="bct-create modal-body"><label>模板名称<input name="title" required value="${esc(item?item.name+' 副本':'')}"></label><label>基于模板<select name="source" required></select></label><p role="status" data-form-status></p></form><footer class="modal-foot"><button type="button" class="btn btn-default" data-cancel>取消</button><button form="bct-template-form" class="btn btn-primary" type="submit" data-save-draft>${action==='new'?'创建':'保存草稿'}</button></footer>`;
+      content.innerHTML=`<form id="bct-template-form" class="bct-create modal-body"><label>Template name<input name="title" required value="${esc(item?item.name+' copy':'')}"></label><label>Based on<select name="source" required></select></label><p role="status" data-form-status></p></form><footer class="modal-foot"><button type="button" class="btn btn-default" data-cancel>Cancel</button><button form="bct-template-form" class="btn btn-primary" type="submit" data-save-draft>${action==='new'?'Create':'Save draft'}</button></footer>`;
       const form=content.querySelector('form'),f=form.elements, feedback=content.querySelector('[data-form-status]');
       content.querySelector('[data-cancel]').onclick=()=>dlg.close();
       {
-        f.source.innerHTML='<option value="">请选择模板</option>'+sources.map(({x})=>`<option value="${esc(x.id)}" ${x===item?'selected':''}>${esc(x.name)}</option>`).join('');
-        const describe=()=>{feedback.textContent=sources.length?'':'暂无已生效的模板, 无法创建.';};
+        f.source.innerHTML='<option value="">Select a template</option>'+sources.map(({x})=>`<option value="${esc(x.id)}" ${x===item?'selected':''}>${esc(x.name)}</option>`).join('');
+        const describe=()=>{feedback.textContent=sources.length?'':'No live template is available.';};
         content.querySelector('[data-save-draft]').disabled=!sources.length;
         f.source.onchange=describe;describe();
       }
@@ -187,7 +249,7 @@
         e.preventDefault();
         if(!dlg.open)return;
         const name=f.title.value.trim(),source=sources.find(({x})=>x.id===f.source.value);
-        if(!name){feedback.textContent='请填写模板名称.';return;}
+        if(!name){feedback.textContent='Enter a template name.';return;}
         if(!source)return;
         const design={...copy(source.v.design),name};
         delete design.industry;
@@ -195,7 +257,7 @@
         const created={id:crypto.randomUUID(),name,types:design.types,versions:[],global:null,globalHistory:[],pins:{},draft:design,source:`${source.x.id}:v${source.v.n}`};
         state.templates.unshift(created);
         try{save();}catch(err){state.templates.shift();throw err;}
-        dlg.close();memory.page=1;draw();notify('模板已创建.');
+        dlg.close();memory.page=1;draw();notify('Template created.');
         if(action==='new')launch(created);
       };
       form.addEventListener('keydown',e=>{
@@ -207,52 +269,57 @@
       });
       f.title.focus();
     }
-    function openDistribute(item,trigger){
-      const flow=window.BCTTemplateFlow;
-      const current=state.templates.find(x=>x.id===item.id)||item;
-      const dlg=document.createElement('dialog');
-      dlg.className='bct-template-modal';
-      dlg.setAttribute('aria-labelledby','bct-distribute-title');
-      dlg.innerHTML=`<header class="modal-head"><h2 id="bct-distribute-title">分发</h2><button type="button" class="modal-x" data-modal-close aria-label="关闭">${PC.ico(PC.P.close,18)}</button></header><div data-modal-content></div>`;
-      const content=dlg.querySelector('[data-modal-content]');
-      const version=flow.canDistribute(current);
-      const step=flow.phase(current);
-      if(!version){
-        const text=step==='frozen'?'这一版已分发给指定店铺, 还没改为全量, 也没撤回. 请到分发管理处理.'
-          :step==='full'?'这一版已经是全量. 要分发下一版, 请先在编辑器发布为版本.'
-          :step==='withdrawn'?'这次分发已撤回. 请先发布下一版, 再分发.'
-          :'请先在编辑器发布为版本. 店铺还不能用.';
-        content.innerHTML=`<div class="bct-create"><p>${esc(text)}</p></div><footer class="modal-foot"><button type="button" class="btn btn-default" data-cancel>关闭</button><button type="button" class="btn btn-primary" data-go-release>进入分发管理</button></footer>`;
-        content.querySelector('[data-go-release]').onclick=()=>{dlg.close();go('release');};
-      }else{
-        const shops=window.BCTStores||[];
-        content.innerHTML=`<form id="bct-distribute-form" class="bct-create modal-body"><p><strong>${esc(current.name)}</strong> ${esc(label(current,version.n))}. 分发范围默认是指定店铺. 确认后进入分发管理. 已有页面和 Flow 不变.</p><div class="bct-store-pick">${shops.map(s=>`<label><input type="checkbox" name="shop" value="${esc(s.id)}">${esc(s.name)}</label>`).join('')||'<p>没有可选择的店铺.</p>'}</div><p role="status" data-form-status></p></form><footer class="modal-foot"><button type="button" class="btn btn-default" data-cancel>取消</button><button form="bct-distribute-form" class="btn btn-primary" type="submit">确认分发</button></footer>`;
-        const form=content.querySelector('form'),feedback=content.querySelector('[data-form-status]');
-        form.onsubmit=e=>{
-          e.preventDefault();
-          const ids=[...form.querySelectorAll('input[name=shop]:checked')].map(input=>input.value);
-          if(!ids.length){feedback.textContent='请选择指定店铺.';return;}
-          const fresh=state.templates.find(x=>x.id===current.id);
-          const result=flow.distribute(state,fresh,ids);
-          if(!result.ok){feedback.textContent='当前不能分发这一版.';return;}
-          try{save();}catch(err){feedback.textContent=err.message;return;}
-          dlg.close();
-          go('release');
-        };
-      }
-      content.querySelector('[data-cancel]').onclick=()=>dlg.close();
-      dlg.querySelector('[data-modal-close]').onclick=()=>dlg.close();
-      dlg.onclose=()=>{dlg.remove();if(trigger?.isConnected)trigger.focus();};
-      main.append(dlg);
-      dlg.showModal();
-    }
     draw();
     main.onclick=e=>{
       const trigger=e.target.closest('button[data-a]');
       if(!trigger||trigger.disabled)return;
       const item=state.templates.find(x=>x.id===trigger.closest('[data-template]')?.dataset.template);
       if(trigger.dataset.a==='edit'&&item)return launch(item);
-      if(trigger.dataset.a==='distribute'&&item)return openDistribute(item,trigger);
+      if(trigger.dataset.a==='publish'&&item){
+        if(!item.draft)return;
+        return confirmTemplate(main,item,note=>{
+          const result=flow.publish(item,item.draft,note,state.logs);
+          if(!result.ok)return;
+          save();draw();notify(`${item.name} published as v${result.n} and is ready to distribute.`);
+        },state.logs);
+      }
+      if(trigger.dataset.a==='distribute'&&item){
+        const v=candidate(item);
+        if(!v)return;
+        const dlg=document.createElement('dialog');
+        dlg.className='bct-template-modal';
+        dlg.setAttribute('aria-labelledby','bct-template-modal-title');
+        dlg.innerHTML=`<header class="modal-head"><h2 id="bct-template-modal-title">Distribute template</h2><button type="button" class="modal-x" data-modal-close aria-label="Close">${PC.ico(PC.P.close,18)}</button></header><div data-modal-content></div>`;
+        dlg.querySelector('[data-modal-close]').onclick=()=>dlg.close();
+        let published=false;
+        dlg.onclose=()=>{dlg.remove();if(!published&&trigger.isConnected)trigger.focus();};
+        main.append(dlg);
+        dlg.showModal();
+        BCTRelease(dlg.querySelector('[data-modal-content]'),{...releaseContext,templateModal:true,initialVersion:v.n,onClose:()=>dlg.close(),onPublished:()=>{published=true;dlg.close();draw();notify(`${item.name} distributed to all stores.`);}},item.id);
+        return;
+      }
+      if(trigger.dataset.a==='delete'&&item){
+        const referenced=()=>state.pages.some(p=>!p.archived&&String(p.source||'').startsWith(item.id+':'));
+        if(referenced())return;
+        const dlg=document.createElement('dialog');
+        dlg.className='bct-template-modal bct-template-modal--compact';
+        dlg.setAttribute('aria-labelledby','bct-template-modal-title');
+        dlg.innerHTML=`<header class="modal-head modal-confirm-head"><span class="modal-confirm-icon" aria-hidden="true">${PC.ico(PC.P.info,18)}</span><h2 id="bct-template-modal-title">Delete template</h2><button type="button" class="modal-x" data-modal-close aria-label="Close">${PC.ico(PC.P.close,18)}</button></header><div data-modal-content><div class="modal-body modal-confirm-copy"><p>This template is not referenced. Delete it?</p></div><footer class="modal-foot"><button type="button" class="btn btn-default" data-cancel>Cancel</button><button type="button" class="btn btn-danger" data-confirm>Delete</button></footer></div>`;
+        const close=()=>dlg.close();
+        dlg.querySelector('[data-modal-close]').onclick=close;
+        dlg.querySelector('[data-cancel]').onclick=close;
+        dlg.onclose=()=>{dlg.remove();if(trigger.isConnected)trigger.focus();};
+        dlg.querySelector('[data-confirm]').onclick=()=>{
+          if(referenced())return close();
+          const index=state.templates.indexOf(item);
+          if(index<0)return close();
+          const removed=state.templates.splice(index,1)[0];
+          try{save();}catch(err){state.templates.splice(index,0,removed);throw err;}
+          close();draw();
+        };
+        main.append(dlg);dlg.showModal();
+        return;
+      }
       if(trigger.dataset.a==='new'||item)open(trigger.dataset.a,item,trigger);
     };
     if(page==='new'||(page==='copy'&&t&&!isPage))open(page,t);
@@ -264,11 +331,12 @@
       {id:'demo-draft',name:'演示 - 感谢页草稿',types:['Thank you'],draft:true},
       {id:'demo-ready',name:'演示 - 待分发降售',types:['Downsell'],submitted:true}
     ];
-    s.templates.unshift(...fixtures.map(({id,name,types,global,pin,draft,submitted})=>{
+    s.templates.unshift(...fixtures.map(({id,name,types,global,pin,draft,submitted},index)=>{
       const design=BCTSeed(name,types);
       const versions=Array.from({length:pin||global||(submitted?1:0)},(_,i)=>({n:i+1,design:copy(design),note:'模板评审演示版本'}));
       const shops=pin?['shop_lavender','shop_folast']:[], batch=`${id}-trial`;
-      if(pin)s.logs.push({id:batch,templateId:id,n:pin,name,actor:'评审演示',action:'publish',scope:'target',rows:shops.map(id=>({id,before:global??null,beforeBinding:{mode:'global',n:global??null},beforeStamp:null,after:pin,detail:'定向分发成功'}))});
+      const logName={'演示 - 品牌结账模板':'Default Checkout','演示 - 服装加售试点':'Default Offer','演示 - 感谢页草稿':'Default Thank You','演示 - 待分发降售':'Default Offer'}[name]||name;
+      if(pin)s.logs.push({id:batch,templateId:id,n:pin,name:logName,at:new Date(Date.UTC(2026,11,7,1,18+index*24)).toISOString(),actor:'ops.amy',action:'publish',scope:'global',result:'success',rows:[]});
       const owners=Object.fromEntries(shops.map(id=>[id,batch]));
       return {id,name,types,versions,global:global||null,globalHistory:global?[global]:[],pins:Object.fromEntries(shops.map(id=>[id,pin])),pinBatch:owners,bindingStamp:{...owners},...(draft?{draft:copy(design),draftBase:pin||global}:{})};
     }));
@@ -282,14 +350,20 @@
       const design={...copy(v.design),name:t.name};
       t.versions.push({n,design,note:'评审演示版本'});
       const ids=['shop_lavender','shop_folast'],id=`demo-release-${i}`;
-      const log={id,templateId:t.id,n,name:t.name,at:new Date(Date.UTC(2026,11,8,1,i)).toISOString(),actor:'评审演示',action:'publish',scope:'target',rows:ids.map((id,j)=>{
+      const logName=['Default Checkout','Default Offer','Default Thank You','Default Checkout'][i];
+      const log={id,templateId:t.id,n,name:logName,at:new Date(Date.UTC(2026,11,8,1,i)).toISOString(),actor:'ops.amy',action:'publish',scope:'global',
+        result:mixed?'partial':undefined,rows:ids.map((id,j)=>{
         const failed=Boolean(mixed&&!j),before=t.global??null;
-        return {id,before,beforeBinding:{mode:'global',n:before},beforeStamp:null,after:failed?before:n,failed,detail:failed?'依赖检查失败':'定向分发成功'};
+        return {id,before,beforeBinding:{mode:'global',n:before},beforeStamp:null,after:failed?before:n,failed,detail:failed?'Dependency check failed':'Full rollout applied'};
       })};
       for(const row of log.rows)if(!row.failed){t.pins[row.id]=n;(t.pinBatch||={})[row.id]=id;(t.bindingStamp||={})[row.id]=id;}
       if(tested)log.test={pass:true,person:'评审演示',evidence:'模拟测试记录'};
       if(tested)log.signoff=Object.fromEntries((i===3?['产品','设计','运营']:['产品']).map(k=>[k,{pass:true,person:'评审演示'}]));
       s.logs.unshift(log);
+    });
+    [['page-standard','New Customer Offer'],['page-returning-checkout','Returning Customer Offer'],['page-checkout-a','Checkout - Variant A']].forEach(([pageId,name],i)=>{
+      const page=s.pages.find(p=>p.id===pageId);
+      s.logs.unshift({id:`demo-release-page-${i}`,templateId:page?.id||pageId,kind:'page',n:1,name,at:new Date(Date.UTC(2026,11,8,2,i)).toISOString(),actor:'ops.amy',action:'publish',scope:'global',result:'success',rows:[]});
     });
     const page=s.pages.find(p=>p.id==='page-standard');
     if(page?.versions[0])page.versions.push({n:2,design:copy(page.versions[0].design),note:'演示: 已提交, 待指定店铺试点'});

@@ -33,6 +33,13 @@ src/pages/<module>/styles.module.less
 - 运营、账号、菜单、类目、归因和 BestCheckout 运维仍有历史实现位于 `js/ops.js`、`js/app.js` 或 `js/attribution.js`。`route-manifest.js` 已明确每一项应拆出的目标模块，避免前端需要反向猜测路由归属。
 - 新增页面时，先新增页面模块和 manifest 条目；不要把新业务 UI 回填到 `index.html` 或继续膨胀共享壳。
 
+## 模板和页面管理: 操作和弹窗
+
+- 来源: 同事 [SaaS 中台 main, 2c60eec8](https://github.com/zjc66666-pm/bestshopio-saas-prototype/tree/2c60eec8b582925aef12a8e4419c5d841882e2de). 以 `js/app.js` 的 `modal` / `confirmDelete` / 添加权限表单, `assets/theme.css` 的 `.modal-*` / `.btn*`, 以及 `index.html` 的页面覆盖为准.
+- 模板和页面管理中, 分发和发布版本共用 520px 的默认宽度. 删除确认使用 420px 的 `--compact`; 新建和复制为表单, 参照添加权限使用 520px 的 `--form`. 所有尺寸都受视口宽度限制, 两侧各至少留 20px.
+- 弹窗居中, 12px 圆角, 使用主题阴影, 不加外描边和标题分隔线. 标题/正文/底栏左右留白均为 18px. 操作靠右, 按钮间距 8px. 复用 `btn` 的 32px 高度, 水平内边距 14px; 普通确认用 `btn-primary`, 取消用 `btn-default`, 最终删除用 `btn-danger`.
+- 编辑仍进入编辑器. 列表中的删除入口和弹窗最终确认区分呈现, 已引用条目保留原有禁用和引用检查.
+
 ## 静态原型与正式前端的边界
 
 - 静态原型保留单入口，确保 GitHub Pages、本地预览和 `#/...` 链接稳定可用。

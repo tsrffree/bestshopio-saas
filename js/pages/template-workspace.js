@@ -11,7 +11,7 @@
     return sessionStorage;
   }
   const read = () => {try {return JSON.parse(storage().getItem(key) || '{}');} catch {return {};}};
-  const lookup = s => s.templates?.find(t => t.id === id);
+  const lookup = s => [...(s.templates || []), ...(s.pages || [])].find(item => item.id === id);
   let record = null;
   try {record = id ? lookup(read()) : null;} catch {record = null;}
   if (record?.name) {
