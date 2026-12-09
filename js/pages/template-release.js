@@ -34,11 +34,6 @@
     '演示 - 感谢页草稿': 'Default Thank You',
     '演示 - 待分发降售': 'Default Offer'
   };
-  const pageLogFixtures = [
-    {id:'demo-release-page-0', name:'New Customer Offer', templateId:'page-standard', note:'新客优惠页补充支付说明'},
-    {id:'demo-release-page-1', name:'Returning Customer Offer', templateId:'page-returning-checkout', note:'老客回流页缩短加售文案'},
-    {id:'demo-release-page-2', name:'Checkout - Variant A', templateId:'page-checkout-a', note:'结账变体 A 收紧顶部间距, 移动端订单摘要改成两列'}
-  ];
   function logDisplayName(log, asset) {
     const raw = String(log.name || asset?.name || log.templateId || '');
     if (demoLogNames[raw]) return demoLogNames[raw];
@@ -51,21 +46,11 @@
   }
   function logVersionText(log) {
     if (log.n == null || log.n === '') return 'Not distributed';
-    const staged = String(log.id || '').match(/^(?:demo-release|demo-release-page)-(\d+)$/);
-    if (staged) return '1.' + ((Number(staged[1]) % 3) + 1);
     const n = Number(log.n);
-    return Number.isFinite(n) ? '1.' + n : 'Not distributed';
+    return Number.isFinite(n) ? 'v' + n : 'Not distributed';
   }
-  function logsForTable(logs, lookup) {
-    const publish = (logs || []).filter(l => l.action === 'publish');
-    const demo = publish.some(l => /^演示\s*-/.test(String(l.name || '')) || /^demo-release-\d+$/.test(String(l.id || '')));
-    const hasPage = publish.some(l => l.kind === 'page' || lookup(l.templateId)?.kind === 'page');
-    if (!demo || hasPage) return logs || [];
-    return pageLogFixtures.map((row, i) => ({
-      id: row.id, templateId: row.templateId, kind: 'page', n: 1, name: row.name, note: row.note,
-      at: new Date(Date.UTC(2026, 11, 8, 2, i)).toISOString(), actor: 'ops.amy',
-      action: 'publish', scope: 'global', result: 'success', rows: []
-    })).concat(logs || []);
+  function logsForTable(logs) {
+    return logs || [];
   }
 
   window.BCTRelease = function(root,ctx,selectedId) {
@@ -81,7 +66,7 @@
         <div class="ops-table-wrap"><table class="ops-table"><thead><tr>${['Distribution target','Object type','Version','Distributed at','Operator','Result'].map(text=>`<th>${text}</th>`).join('')}</tr></thead><tbody></tbody></table></div></div></section>`;
       const input = root.querySelector('#bctSearch'), filter = root.querySelector('[data-release-kind]');
       function draw() {
-        const events = logsForTable(state.logs, get).filter(l=>l.action==='publish').map((l,index)=>{
+        const events = logsForTable(state.logs).filter(l=>l.action==='publish').map((l,index)=>{
           const t = get(l.templateId), name = logDisplayName(l, t);
           const type = l.kind || t?.kind || (t ? 'template' : null);
           const version = logVersionText(l), actor = operatorName(l.actor), time = recordedAt(l);
@@ -91,7 +76,7 @@
         const cell = (text, skip) => skip ? `<td><span class="i18n-skip">${esc(text)}</span></td>` : `<td>${esc(text)}</td>`;
         const pop = document.querySelector('.bct-flow-pop');
         if (pop) { pop.hidden = true; pop.innerHTML = ''; delete pop.dataset.for; }
-        root.querySelector('tbody').innerHTML = events.map(r=>`<tr>${cell(r.name, true)}${cell(r.type==='page'?'Page':r.type==='template'?'Template':'Type not recorded')}${cell(r.version, /^1\.\d+$/.test(r.version))}${r.time===null?cell('Time not recorded'):cell(new Date(r.time).toLocaleString('sv-SE'), true)}${cell(r.actor||'Operator not recorded', true)}${cell(r.result)}</tr>`).join('')||
+        root.querySelector('tbody').innerHTML = events.map(r=>`<tr>${cell(r.name, true)}${cell(r.type==='page'?'Page':r.type==='template'?'Template':'Type not recorded')}${cell(r.version, /^v\d+$/.test(r.version))}${r.time===null?cell('Time not recorded'):cell(new Date(r.time).toLocaleString('sv-SE'), true)}${cell(r.actor||'Operator not recorded', true)}${cell(r.result)}</tr>`).join('')||
           `<tr><td colspan="6" class="ops-table-empty">${query||kind!=='all'?'No matching records':'No distribution records'}</td></tr>`;
         window.BCTFlowTip?.(root.querySelector('[data-release-table]'));
       }

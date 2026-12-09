@@ -35,10 +35,7 @@
   function ensureDemoPages(s){
     if(ensureDemoPages.done||!Array.isArray(s.pages))return false;
     ensureDemoPages.done=true;
-    const ids=new Set(demoPageSpecs.map(spec=>spec[0]));
-    const logs=(s.logs||[]).filter(l=>!ids.has(l.templateId));
-    let changed=logs.length!==(s.logs||[]).length;
-    if(changed)s.logs=logs;
+    let changed=false;
     const missing=[];
     for(const spec of demoPageSpecs){
       const fresh=demoPage(...spec),index=s.pages.findIndex(p=>p.id===fresh.id);

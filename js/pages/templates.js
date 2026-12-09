@@ -73,12 +73,7 @@
       {id:'offer-plus',name:'Offer Plus',types:['Upsell','Downsell'],note:'替换加售商品卡'},
       {id:'thankyou-plus',name:'Thank You Plus',types:['Thank you'],note:'感谢页增加订单摘要'}
     ];
-    const ids=new Set(specs.map(spec=>spec.id));
     let changed=false;
-    if(Array.isArray(s.logs)){
-      const kept=s.logs.filter(log=>!ids.has(log.templateId));
-      if(kept.length!==s.logs.length){s.logs=kept;changed=true;}
-    }
     s.templates||=[];
     for(const spec of specs){
       const fresh=demoResetTemplate(spec);
@@ -124,6 +119,31 @@
     }
     return changed;
   }
+  function demoLog(id,templateId,kind,name,n,at){
+    return {id,templateId,kind,name,n,at,actor:'ops.amy',action:'publish',scope:'global',result:'success',rows:[]};
+  }
+  function ensureDemoLogs(s){
+    const fixtures=[
+      ['demo-log-thankyou-plus','thankyou-plus','template','Thank You Plus',1,'2026-12-09T08:40:00.000Z'],
+      ['demo-log-offer-plus','offer-plus','template','Offer Plus',1,'2026-12-09T08:20:00.000Z'],
+      ['demo-log-checkout-plus','checkout-plus','template','Checkout Plus',1,'2026-12-09T07:50:00.000Z'],
+      ['demo-log-page-receipt','page-thankyou-receipt','page','Thank You - Receipt',1,'2026-12-09T07:30:00.000Z'],
+      ['demo-log-page-bundle','page-upsell-bundle','page','Upsell - Bundle Offer',1,'2026-12-09T07:10:00.000Z'],
+      ['demo-log-page-express','page-checkout-express','page','Checkout - Express',1,'2026-12-09T06:50:00.000Z'],
+      ['demo-log-page-checkout-a','page-checkout-a','page','Checkout - Variant A',1,'2026-12-09T06:30:00.000Z'],
+      ['demo-log-page-standard','page-standard','page','New Customer Offer',1,'2026-12-09T06:10:00.000Z'],
+      ['demo-log-default-checkout','checkout','template','Default Checkout',1,'2026-12-09T06:00:00.000Z']
+    ];
+    s.logs||=[];
+    const have=new Set(s.logs.map(log=>log.id));
+    let changed=false;
+    for(const spec of fixtures){
+      if(have.has(spec[0]))continue;
+      s.logs.push(demoLog(...spec));
+      changed=true;
+    }
+    return changed;
+  }
   const button=(act,text,primary=false)=>`<button type="button" class="btn ${primary?'btn-primary':'btn-default'}" data-a="${act}">${esc(text)}</button>`;
   const options=vals=>vals.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('');
   const sourceVersion=t=>t.global!=null&&!t.releaseWithdrawn?.[t.global]?t.versions.find(v=>v.n===t.global):null;
@@ -154,13 +174,14 @@
     const pagesAdded=!demo&&BCTPageVersions.ensureDemoPages(state);
     const templatesReset=!demo&&resetDemoTemplates(state);
     const notesAdded=!demo&&ensureChangeNotes(state);
+    const logsAdded=!demo&&ensureDemoLogs(state);
     const logNotesAdded=!demo&&ensureLogNotes(state);
     const assets=[...state.templates,...state.pages],t=assets.find(x=>x.id===id),isPage=t?.kind==='page';
     function save(){
       if(storage.getItem(key)!==original){alert('This template changed in another window. Reopen it and check again.'); location.reload();throw Error('Concurrent update');}
       const next=JSON.stringify(state);storage.setItem(key,next);original=next;
     }
-    if(!demo&&(createdPages||pagesAdded||templatesReset||notesAdded||logNotesAdded)){
+    if(!demo&&(createdPages||pagesAdded||templatesReset||notesAdded||logsAdded||logNotesAdded)){
       try{save();}catch(err){}
     }
     if(window.__bctLibraryFocus)window.removeEventListener('focus',window.__bctLibraryFocus);
